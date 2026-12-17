@@ -1,0 +1,34 @@
+package com.example.taskapp;
+
+import jakarta.persistence.*;
+
+/** カード。どの列に属するか（columnId）と、列内の順番（sortOrder）を持つ。 */
+@Entity
+@Table(name = "card")
+public class Card {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    @Column(name = "column_id", nullable = false)
+    private Long columnId;
+    @Column(nullable = false, length = 200)
+    private String title;
+    @Column(name = "is_done", nullable = false)
+    private boolean done;
+    @Column(name = "sort_order", nullable = false)
+    private int sortOrder;
+
+    protected Card() {}
+    public Card(Long columnId, String title, int sortOrder) {
+        this.columnId = columnId; this.title = title; this.sortOrder = sortOrder;
+    }
+
+    public Long getId() { return id; }
+    public Long getColumnId() { return columnId; }
+    public String getTitle() { return title; }
+    public boolean isDone() { return done; }
+    public int getSortOrder() { return sortOrder; }
+    public void setColumnId(Long columnId) { this.columnId = columnId; }
+    public void setDone(boolean done) { this.done = done; }
+    public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
+}

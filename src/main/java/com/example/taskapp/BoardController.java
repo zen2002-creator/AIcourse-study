@@ -1,0 +1,98 @@
+package com.example.taskapp;
+
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/api")
+public class BoardController {
+    record CardDto(Long id, String title, boolean done) {}
+    record ColumnDto(Long id, String name, List<CardDto> cards) {}
+    record NewCard(Long columnId, String title) {}
+    record MoveCard(Long columnId, int position) {}
+    record DoneFlag(boolean done) {}
+
+    private final BoardColumnRepository columns;
+    private final CardRepository cards;
+
+    public BoardController(BoardColumnRepository columns, CardRepository cards) {
+        this.columns = columns;
+        this.cards = cards;
+    }
+
+    /** 画面に出す全データ（列と、その中のカード）。 */
+    @GetMapping("/board")
+    public List<ColumnDto> board() {
+        return columns.findAllByOrderBySortOrderAsc().stream()
+            .map(c -> new ColumnDto(c.getId(), c.getName(),
+                cards.findByColumnIdOrderBySortOrderAscIdAsc(c.getId()).stream()
+                    .map(k -> new CardDto(k.getId(), k.getTitle(), k.isDone())).toList()))
+            .toList();
+    }
+
+    @PostMapping("/cards")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CardDto add(@RequestBody NewCard req) {
+        String title = req.title() == null ? "" : req.title().trim();
+        if (title.isEmpty() || title.length() > 200) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスク名は1〜200文字で入力してください");
+        }
+        if (req.columnId() == null || !columns.existsById(req.columnId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "列が存在しません");
+        }
+        int next = cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()).size();
+        Card c = cards.save(new Card(req.columnId(), title, next));
+        return new CardDto(c.getId(), c.getTitle(), c.isDone());
+    }
+
+    /** カードを別の列（または同じ列の別の位置）へ移し、移動先の順番を振り直す。 */
+    @PutMapping("/cards/{id}/move")
+    @Transactional
+    public void move(@PathVariable Long id, @RequestBody MoveCard req) {
+        Card card = find(id);
+        if (req.columnId() == null || !columns.existsById(req.columnId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "列が存在しません");
+        }
+        Long oldColumn = card.getColumnId();
+        List<Card> target = new java.util.ArrayList<>(
+            cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()));
+        target.removeIf(k -> k.getId().equals(id));
+        int pos = Math.max(0, Math.min(req.position(), target.size()));
+        card.setColumnId(req.columnId());
+        target.add(pos, card);
+        for (int i = 0; i < target.size(); i++) target.get(i).setSortOrder(i);
+        cards.saveAll(target);
+        if (!oldColumn.equals(req.columnId())) renumber(oldColumn);
+    }
+
+    @PutMapping("/cards/{id}/done")
+    public void done(@PathVariable Long id, @RequestBody DoneFlag req) {
+        Card card = find(id);
+        card.setDone(req.done());
+        cards.save(card);
+    }
+
+    @DeleteMapping("/cards/{id}")
+    @Transactional
+    public void delete(@PathVariable Long id) {
+        Card card = find(id);
+        Long col = card.getColumnId();
+        cards.delete(card);
+        cards.flush();
+        renumber(col);
+    }
+
+    private Card find(Long id) {
+        return cards.findById(id).orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません"));
+    }
+
+    private void renumber(Long columnId) {
+        List<Card> list = cards.findByColumnIdOrderBySortOrderAscIdAsc(columnId);
+        for (int i = 0; i < list.size(); i++) list.get(i).setSortOrder(i);
+        cards.saveAll(list);
+    }
+}
