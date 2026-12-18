@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.hamcrest.Matchers;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -198,6 +200,79 @@ class BoardApiTests {
         mvc.perform(delete("/api/columns/" + id)).andExpect(status().isOk());
         mvc.perform(get("/api/board")).andExpect(jsonPath("$.length()").value(3));
         mvc.perform(delete("/api/cards/" + cardId)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional
+    void sortCards() throws Exception {
+        // 「未着手」で a(低, 期限なし) b(高, 1/2) c(中, 1/1) d(高, 期限なし) を使う
+        int a = addSortCard(1, "a", 1, null);
+        int b = addSortCard(1, "b", 3, "2026-01-02");
+        addSortCard(1, "c", 2, "2026-01-01");
+        addSortCard(1, "d", 3, null);
+
+        sort(1, "\"due\"").andExpect(status().isOk());
+        assertOrder(0, "c", "b", "a", "d");
+        sort(1, "\"priority\"").andExpect(status().isOk());
+        assertOrder(0, "b", "d", "c", "a"); // 同じ優先度の b と d は直前の順
+
+        // 追加と編集のあとは自動で並び直す
+        addSortCard(1, "e", 3, null);
+        assertOrder(0, "b", "d", "e", "c", "a");
+        mvc.perform(put("/api/cards/" + a).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"a\",\"priority\":3}")).andExpect(status().isOk());
+        assertOrder(0, "b", "d", "e", "a", "c");
+
+        // 同じ位置に落としても条件は変わらない
+        move(b, 1, 0);
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[0].sortKey").value("priority"));
+        // 入れ替えるとフリーになり、その後の追加は末尾
+        move(b, 1, 4);
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[0].sortKey").isEmpty());
+        addSortCard(1, "f", 3, null);
+        assertOrder(0, "d", "e", "a", "c", "b", "f");
+        // フリーを選んでも順番は変わらない
+        sort(1, "null").andExpect(status().isOk());
+        assertOrder(0, "d", "e", "a", "c", "b", "f");
+
+        // 別の列からの移動は、移動先の条件を保って自動で位置を決める。移動元の条件も変わらない
+        sort(1, "\"priority\"").andExpect(status().isOk());
+        sort(2, "\"priority\"").andExpect(status().isOk());
+        int g = addSortCard(2, "g", 1, null);
+        addSortCard(2, "h", 3, null);
+        move(g, 1, 0);
+        assertOrder(0, "d", "e", "a", "b", "f", "c", "g");
+        assertOrder(1, "h");
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].sortKey").value("priority"))
+            .andExpect(jsonPath("$[1].sortKey").value("priority"));
+
+        sort(1, "\"title\"").andExpect(status().isBadRequest());
+        sort(999, "\"due\"").andExpect(status().isNotFound());
+    }
+
+    private int addSortCard(int columnId, String title, int priority, String due) throws Exception {
+        String dueJson = due == null ? "null" : "\"" + due + "\"";
+        String body = mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":" + columnId + ",\"title\":\"" + title + "\",\"priority\":" + priority
+                + ",\"dueDate\":" + dueJson + "}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    private ResultActions sort(int columnId, String keyJson) throws Exception {
+        return mvc.perform(put("/api/columns/" + columnId + "/sort").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"sortKey\":" + keyJson + "}"));
+    }
+
+    private void move(int cardId, int columnId, int position) throws Exception {
+        mvc.perform(put("/api/cards/" + cardId + "/move").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":" + columnId + ",\"position\":" + position + "}")).andExpect(status().isOk());
+    }
+
+    private void assertOrder(int column, String... titles) throws Exception {
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[" + column + "].cards[*].title").value(Matchers.contains(titles)));
     }
 
     @Test

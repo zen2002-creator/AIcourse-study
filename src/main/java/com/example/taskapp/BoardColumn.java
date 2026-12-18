@@ -13,6 +13,8 @@ public class BoardColumn {
     private String name;
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+    @Column(name = "sort_key", length = 20)
+    private String sortKey; // カードの並び替え条件。priority / due。フリーは null
 
     protected BoardColumn() {}
     public BoardColumn(String name, int sortOrder) { this.name = name; this.sortOrder = sortOrder; }
@@ -21,4 +23,6 @@ public class BoardColumn {
     public String getName() { return name; }
     public int getSortOrder() { return sortOrder; }
     public void setName(String name) { this.name = name; }
+    public String getSortKey() { return sortKey; }
+    public void setSortKey(String sortKey) { this.sortKey = sortKey; }
 }

@@ -159,6 +159,19 @@ function renderColumnHeader(col, isLast) {
   return header;
 }
 
+// 列の並び替え条件の選択。カードを手動で入れ替えると、サーバー側で「フリー」に戻る
+function renderSort(col) {
+  const label = document.createElement('label');
+  label.className = 'sort';
+  const select = document.createElement('select');
+  select.append(new Option('フリー', ''), new Option('優先度順', 'priority'), new Option('期限日が近い順', 'due'));
+  select.value = col.sortKey ?? '';
+  select.addEventListener('change', () =>
+    change('PUT', `/api/columns/${col.id}/sort`, { sortKey: select.value || null }));
+  label.append('並び替え：', select);
+  return label;
+}
+
 function renderColumn(col, isLast) {
   const section = document.createElement('section');
   section.className = 'column';
@@ -196,7 +209,7 @@ function renderColumn(col, isLast) {
       change('POST', '/api/cards', { columnId: col.id, title, dueDate, label, description, priority }),
   });
 
-  section.append(renderColumnHeader(col, isLast), list, form);
+  section.append(renderColumnHeader(col, isLast), renderSort(col), list, form);
   return section;
 }
 

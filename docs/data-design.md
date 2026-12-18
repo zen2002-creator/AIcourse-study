@@ -22,6 +22,7 @@ erDiagram
         bigint id PK
         varchar name "列名"
         int sort_order "左からの順番"
+        varchar sort_key "並び替え条件（priority、due。フリーはNULL）"
     }
     CARD {
         bigint id PK

@@ -1,6 +1,8 @@
 package com.example.taskapp;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,7 +13,8 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 public class BoardController {
     record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label, String description, int priority) {}
-    record ColumnDto(Long id, String name, List<CardDto> cards) {}
+    record ColumnDto(Long id, String name, String sortKey, List<CardDto> cards) {}
+    record SortKey(String sortKey) {}
     record NewCard(Long columnId, String title, LocalDate dueDate, String label, String description, Integer priority) {}
     record MoveCard(Long columnId, int position) {}
     record CardEdit(String title, LocalDate dueDate, String label, String description, Integer priority) {}
@@ -30,7 +33,7 @@ public class BoardController {
     @GetMapping("/board")
     public List<ColumnDto> board() {
         return columns.findAllByOrderBySortOrderAsc().stream()
-            .map(c -> new ColumnDto(c.getId(), c.getName(),
+            .map(c -> new ColumnDto(c.getId(), c.getName(), c.getSortKey(),
                 cards.findByColumnIdOrderBySortOrderAscIdAsc(c.getId()).stream()
                     .map(BoardController::toDto).toList()))
             .toList();
@@ -38,6 +41,7 @@ public class BoardController {
 
     @PostMapping("/cards")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public CardDto add(@RequestBody NewCard req) {
         String title = cardTitle(req.title());
         if (req.columnId() == null || !columns.existsById(req.columnId())) {
@@ -49,10 +53,13 @@ public class BoardController {
         card.setLabel(cardLabel(req.label()));
         card.setDescription(cardDescription(req.description()));
         card.setPriority(cardPriority(req.priority(), card.getPriority()));
-        return toDto(cards.save(card));
+        Card saved = cards.save(card);
+        applySort(saved.getColumnId());
+        return toDto(saved);
     }
 
     @PutMapping("/cards/{id}")
+    @Transactional
     public void editCard(@PathVariable Long id, @RequestBody CardEdit req) {
         Card card = find(id);
         card.setTitle(cardTitle(req.title()));
@@ -61,6 +68,7 @@ public class BoardController {
         card.setPriority(cardPriority(req.priority(), card.getPriority()));
         card.setDescription(cardDescription(req.description())); // 空なら説明文を消去
         cards.save(card);
+        applySort(card.getColumnId());
     }
 
     /** カードを別の列（または同じ列の別の位置）へ移し、移動先の順番を振り直す。 */
@@ -74,13 +82,21 @@ public class BoardController {
         Long oldColumn = card.getColumnId();
         List<Card> target = new java.util.ArrayList<>(
             cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()));
+        boolean sameColumn = oldColumn.equals(req.columnId());
+        // 移動前の位置（別の列から来た場合は -1）
+        int oldPos = target.stream().map(Card::getId).toList().indexOf(id);
         target.removeIf(k -> k.getId().equals(id));
         int pos = Math.max(0, Math.min(req.position(), target.size()));
         card.setColumnId(req.columnId());
         target.add(pos, card);
         for (int i = 0; i < target.size(); i++) target.get(i).setSortOrder(i);
         cards.saveAll(target);
-        if (!oldColumn.equals(req.columnId())) renumber(oldColumn);
+        if (!sameColumn) {
+            renumber(oldColumn);
+            applySort(req.columnId()); // 別の列からの移動は、移動先の条件で位置を決める
+        } else if (pos != oldPos) {
+            findColumn(req.columnId()).setSortKey(null); // 手動で入れ替えたらフリー
+        }
     }
 
     @PutMapping("/cards/{id}/done")
@@ -108,7 +124,19 @@ public class BoardController {
         int next = columns.findAllByOrderBySortOrderAsc().stream()
             .mapToInt(BoardColumn::getSortOrder).max().orElse(0) + 1;
         BoardColumn c = columns.save(new BoardColumn(name, next));
-        return new ColumnDto(c.getId(), c.getName(), List.of());
+        return new ColumnDto(c.getId(), c.getName(), c.getSortKey(), List.of());
+    }
+
+    /** 列の並び替え条件を変える。条件があれば、すぐに並び替える。null はフリー（今の順番のまま）。 */
+    @PutMapping("/columns/{id}/sort")
+    @Transactional
+    public void sortColumn(@PathVariable Long id, @RequestBody SortKey req) {
+        BoardColumn column = findColumn(id);
+        if (req.sortKey() != null && comparator(req.sortKey()) == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "並び替え条件が正しくありません");
+        }
+        column.setSortKey(req.sortKey());
+        applySort(id);
     }
 
     @PutMapping("/columns/{id}")
@@ -187,8 +215,30 @@ public class BoardController {
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "カードが見つかりません"));
     }
 
+    /** 並び替え条件の比較方法。知らない条件なら null。 */
+    private static Comparator<Card> comparator(String sortKey) {
+        return switch (sortKey) {
+            case "priority" -> Comparator.comparingInt(Card::getPriority).reversed();
+            case "due" -> Comparator.comparing(Card::getDueDate,
+                Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()));
+            default -> null;
+        };
+    }
+
+    /** 列の条件で並び替える。同じ値のカードは今の順番のまま。フリーなら何もしない。 */
+    private void applySort(Long columnId) {
+        String sortKey = findColumn(columnId).getSortKey();
+        if (sortKey == null) return;
+        List<Card> list = new ArrayList<>(cards.findByColumnIdOrderBySortOrderAscIdAsc(columnId));
+        list.sort(comparator(sortKey));
+        saveOrder(list);
+    }
+
     private void renumber(Long columnId) {
-        List<Card> list = cards.findByColumnIdOrderBySortOrderAscIdAsc(columnId);
+        saveOrder(cards.findByColumnIdOrderBySortOrderAscIdAsc(columnId));
+    }
+
+    private void saveOrder(List<Card> list) {
         for (int i = 0; i < list.size(); i++) list.get(i).setSortOrder(i);
         cards.saveAll(list);
     }
