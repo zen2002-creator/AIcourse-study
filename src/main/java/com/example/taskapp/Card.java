@@ -23,6 +23,9 @@ public class Card {
     @Column(length = 20)
     private String label; // ラベルなしは null
 
+    @Column(length = 200)
+    private String description; // 説明なしは null
+
     protected Card() {}
     public Card(Long columnId, String title, int sortOrder) {
         this.columnId = columnId; this.title = title; this.sortOrder = sortOrder;
@@ -37,6 +40,8 @@ public class Card {
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public String getLabel() { return label; }
     public void setLabel(String label) { this.label = label; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
     public void setColumnId(Long columnId) { this.columnId = columnId; }
     public void setTitle(String title) { this.title = title; }
     public void setDone(boolean done) { this.done = done; }

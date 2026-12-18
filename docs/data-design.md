@@ -31,6 +31,7 @@ erDiagram
         int sort_order "列内の順番"
         date due_date "期限日（なしはNULL）"
         varchar label "ラベル（20文字まで、なしはNULL）"
+        varchar description "説明文（200文字まで、なしはNULL）"
     }
 ```
 

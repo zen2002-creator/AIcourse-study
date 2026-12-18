@@ -14,11 +14,14 @@ h1 { margin: 0 0 12px; font-size: 22px; }
   padding: 8px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.2); cursor: grab; }
 .card.done .title { text-decoration: line-through; color: #888; }
 .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.description { flex-basis: 100%; min-width: 0; font-size: 12px; color: #555; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .due { flex-basis: 100%; text-align: right; font-size: 12px; color: #555; }
 .due.overdue { color: #c81e1e; font-weight: bold; }
 .add { display: flex; flex-wrap: wrap; gap: 6px; }
 .add input { flex: 1; min-width: 0; padding: 6px; }
-.add input[type=date] { order: 1; flex-basis: 100%; } /* 期限日は2段目 */
-.add input.label-input { order: 2; flex-basis: 100%; } /* ラベルは3段目 */
+.add input.description-input { order: 1; flex-basis: 100%; } /* 説明文は2段目 */
+.add input[type=date] { order: 2; flex-basis: 100%; } /* 期限日は3段目 */
+.add input.label-input { order: 3; flex-basis: 100%; } /* ラベルは4段目 */
 .label { flex-basis: 100%; font-size: 12px; font-weight: bold; color: #475569; overflow-wrap: anywhere; }
 .edit-card { flex: 1; min-width: 0; }

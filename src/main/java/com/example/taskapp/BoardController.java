@@ -10,11 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class BoardController {
-    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label) {}
+    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label, String description) {}
     record ColumnDto(Long id, String name, List<CardDto> cards) {}
-    record NewCard(Long columnId, String title, LocalDate dueDate, String label) {}
+    record NewCard(Long columnId, String title, LocalDate dueDate, String label, String description) {}
     record MoveCard(Long columnId, int position) {}
-    record CardEdit(String title, LocalDate dueDate, String label) {}
+    record CardEdit(String title, LocalDate dueDate, String label, String description) {}
     record DoneFlag(boolean done) {}
     record ColumnName(String name) {}
 
@@ -47,6 +47,7 @@ public class BoardController {
         Card card = new Card(req.columnId(), title, next);
         card.setDueDate(req.dueDate());
         card.setLabel(cardLabel(req.label()));
+        card.setDescription(cardDescription(req.description()));
         return toDto(cards.save(card));
     }
 
@@ -56,6 +57,7 @@ public class BoardController {
         card.setTitle(cardTitle(req.title()));
         card.setDueDate(req.dueDate()); // null なら期限を消去
         card.setLabel(cardLabel(req.label())); // 空ならラベルを消去
+        card.setDescription(cardDescription(req.description())); // 空なら説明文を消去
         cards.save(card);
     }
 
@@ -127,7 +129,8 @@ public class BoardController {
     }
 
     private static CardDto toDto(Card c) {
-        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate(), c.getLabel());
+        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate(), c.getLabel(),
+            c.getDescription());
     }
 
     private String cardTitle(String value) {
@@ -139,11 +142,20 @@ public class BoardController {
     }
 
     private String cardLabel(String value) {
-        String label = value == null ? "" : value.trim();
-        if (label.length() > 20) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ラベルは20文字以内で入力してください");
+        return optionalText(value, 20, "ラベルは20文字以内で入力してください");
+    }
+
+    private String cardDescription(String value) {
+        return optionalText(value, 200, "説明文は200文字以内で入力してください");
+    }
+
+    /** 任意の入力。前後の空白を除き、空なら null。長すぎれば 400。 */
+    private String optionalText(String value, int max, String error) {
+        String text = value == null ? "" : value.trim();
+        if (text.length() > max) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error);
         }
-        return label.isEmpty() ? null : label;
+        return text.isEmpty() ? null : text;
     }
 
     private String columnName(ColumnName req) {
