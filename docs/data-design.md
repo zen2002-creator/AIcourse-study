@@ -18,6 +18,11 @@ RDBのテーブル構造。1つの列は0枚以上のカードを持つ。COLUMN
 ```mermaid
 erDiagram
     COLUMN ||--o{ CARD : "持つ"
+    LABEL_COLOR |o--o{ CARD : "色を付ける"
+    LABEL_COLOR {
+        varchar color PK "blue、green、purple、pink、sky"
+        varchar name "ラベル名（20文字まで）"
+    }
     COLUMN {
         bigint id PK
         varchar name "列名"
@@ -31,7 +36,8 @@ erDiagram
         boolean is_done "完了チェック"
         int sort_order "列内の順番"
         date due_date "期限日（なしはNULL）"
-        varchar label "ラベル（20文字まで、なしはNULL）"
+        varchar label "色のないラベル（色分け前のもの。なしはNULL）"
+        varchar label_color FK "ラベルの色（なしはNULL）"
         varchar description "説明文（200文字まで、なしはNULL）"
         int priority "優先度（1=低、2=中、3=高。初期値2）"
     }

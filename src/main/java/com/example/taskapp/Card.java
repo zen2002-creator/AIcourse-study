@@ -22,7 +22,9 @@ public class Card {
     @Column(name = "due_date")
     private LocalDate dueDate; // 期限なしは null
     @Column(length = 20)
-    private String label; // ラベルなしは null
+    private String label; // 色のない（以前からの）ラベル。なければ null
+    @Column(name = "label_color", length = 10)
+    private String labelColor; // ラベルの色。名前は LabelColor が持つ
     @Column(nullable = false)
     @ColumnDefault("2") // 既存のカードは「中」になる
     private int priority = 2; // 1=低、2=中、3=高
@@ -44,6 +46,8 @@ public class Card {
     public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public String getLabel() { return label; }
     public void setLabel(String label) { this.label = label; }
+    public String getLabelColor() { return labelColor; }
+    public void setLabelColor(String labelColor) { this.labelColor = labelColor; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public int getPriority() { return priority; }

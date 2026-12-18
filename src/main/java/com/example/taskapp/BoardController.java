@@ -4,6 +4,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -12,31 +15,43 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class BoardController {
-    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label, String description, int priority) {}
+    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label, String labelColor, String description, int priority) {}
     record ColumnDto(Long id, String name, String sortKey, List<CardDto> cards) {}
     record SortKey(String sortKey) {}
-    record NewCard(Long columnId, String title, LocalDate dueDate, String label, String description, Integer priority) {}
+    record NewCard(Long columnId, String title, LocalDate dueDate, String label, String labelColor, String description, Integer priority) {}
     record MoveCard(Long columnId, int position) {}
-    record CardEdit(String title, LocalDate dueDate, String label, String description, Integer priority) {}
+    record CardEdit(String title, LocalDate dueDate, String label, String labelColor, String description, Integer priority) {}
     record DoneFlag(boolean done) {}
     record ColumnName(String name) {}
 
+    private static final Set<String> COLORS = Set.of("blue", "green", "purple", "pink", "sky");
+
     private final BoardColumnRepository columns;
     private final CardRepository cards;
+    private final LabelColorRepository labelColors;
 
-    public BoardController(BoardColumnRepository columns, CardRepository cards) {
+    public BoardController(BoardColumnRepository columns, CardRepository cards, LabelColorRepository labelColors) {
         this.columns = columns;
         this.cards = cards;
+        this.labelColors = labelColors;
     }
 
     /** 画面に出す全データ（列と、その中のカード）。 */
     @GetMapping("/board")
     public List<ColumnDto> board() {
+        Map<String, String> names = labels();
         return columns.findAllByOrderBySortOrderAsc().stream()
             .map(c -> new ColumnDto(c.getId(), c.getName(), c.getSortKey(),
                 cards.findByColumnIdOrderBySortOrderAscIdAsc(c.getId()).stream()
-                    .map(BoardController::toDto).toList()))
+                    .map(card -> toDto(card, names)).toList()))
             .toList();
+    }
+
+    /** 名前を登録した色の一覧（色→名前）。 */
+    @GetMapping("/labels")
+    public Map<String, String> labels() {
+        return labelColors.findAll().stream()
+            .collect(Collectors.toMap(LabelColor::getColor, LabelColor::getName));
     }
 
     @PostMapping("/cards")
@@ -50,12 +65,12 @@ public class BoardController {
         int next = cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()).size();
         Card card = new Card(req.columnId(), title, next);
         card.setDueDate(req.dueDate());
-        card.setLabel(cardLabel(req.label()));
+        applyLabel(card, req.labelColor(), req.label());
         card.setDescription(cardDescription(req.description()));
         card.setPriority(cardPriority(req.priority(), card.getPriority()));
         Card saved = cards.save(card);
         applySort(saved.getColumnId());
-        return toDto(saved);
+        return toDto(saved, labels());
     }
 
     @PutMapping("/cards/{id}")
@@ -64,7 +79,7 @@ public class BoardController {
         Card card = find(id);
         card.setTitle(cardTitle(req.title()));
         card.setDueDate(req.dueDate()); // null なら期限を消去
-        card.setLabel(cardLabel(req.label())); // 空ならラベルを消去
+        applyLabel(card, req.labelColor(), req.label()); // 色も名前も空ならラベルを消去
         card.setPriority(cardPriority(req.priority(), card.getPriority()));
         card.setDescription(cardDescription(req.description())); // 空なら説明文を消去
         cards.save(card);
@@ -158,8 +173,9 @@ public class BoardController {
         columns.delete(column);
     }
 
-    private static CardDto toDto(Card c) {
-        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate(), c.getLabel(),
+    private static CardDto toDto(Card c, Map<String, String> names) {
+        String label = c.getLabelColor() == null ? c.getLabel() : names.get(c.getLabelColor());
+        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate(), label, c.getLabelColor(),
             c.getDescription(), c.getPriority());
     }
 
@@ -173,6 +189,27 @@ public class BoardController {
 
     private String cardLabel(String value) {
         return optionalText(value, 20, "ラベルは20文字以内で入力してください");
+    }
+
+    /**
+     * カードのラベルを決める。色があれば、名前の指定はその色の名前の登録・変更になる（同じ色の全カードに反映）。
+     * 色なしの文字は、カードに以前からあるラベルをそのまま残す場合だけ受け付ける。
+     */
+    private void applyLabel(Card card, String color, String value) {
+        String name = cardLabel(value);
+        if (color == null) {
+            if (name != null && !name.equals(card.getLabel())) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ラベルは色を選んで付けてください");
+            }
+        } else if (!COLORS.contains(color)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ラベルの色が正しくありません");
+        } else if (name != null) {
+            labelColors.save(new LabelColor(color, name));
+        } else if (!labelColors.existsById(color)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "新しい色にはラベル名を入力してください");
+        }
+        card.setLabelColor(color);
+        card.setLabel(color == null ? name : null);
     }
 
     private String cardDescription(String value) {

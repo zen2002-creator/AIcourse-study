@@ -29,11 +29,21 @@ h1 { margin: 0 0 12px; font-size: 22px; }
 .add input { flex: 1; min-width: 0; padding: 6px; }
 .add input.description-input { order: 1; flex-basis: 100%; } /* 説明文は2段目 */
 .add input[type=date] { order: 2; flex-basis: 100%; } /* 期限日は3段目 */
-.add input.label-input { order: 3; flex-basis: 100%; } /* ラベルは4段目 */
-.add select { order: 4; flex-basis: 100%; padding: 6px; } /* 優先度は5段目 */
+.add select { flex-basis: 100%; min-width: 0; padding: 6px; }
+.add select.label-select { order: 3; } /* ラベルの色は4段目 */
+.add input.label-input { order: 4; flex-basis: 100%; } /* ラベル名は5段目 */
+.add select.priority-select { order: 5; } /* 優先度は最後 */
 .priority { flex-basis: 100%; font-size: 12px; font-weight: bold; }
 .priority.high { color: #c81e1e; }
 .priority.middle { color: #b45309; }
 .priority.low { color: #6b7280; }
-.label { flex-basis: 100%; font-size: 12px; font-weight: bold; color: #475569; overflow-wrap: anywhere; }
+.label-row { flex-basis: 100%; min-width: 0; }
+.label { display: inline-block; max-width: 100%; padding: 2px 8px; border-radius: 10px; font-size: 12px;
+  font-weight: bold; overflow-wrap: anywhere; }
+.label.blue { background: #bfdbfe; color: #1e3a8a; }
+.label.green { background: #bbf7d0; color: #14532d; }
+.label.purple { background: #e9d5ff; color: #581c87; }
+.label.pink { background: #fbcfe8; color: #831843; }
+.label.sky { background: #cffafe; color: #155e75; }
+.label.gray { background: #e5e7eb; color: #374151; }
 .edit-card { flex: 1; min-width: 0; }

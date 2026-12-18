@@ -10,6 +10,9 @@ const PRIORITIES = {
   1: { text: '低', className: 'low' },
 };
 
+const LABEL_COLORS = { blue: '青', green: '緑', purple: '紫', pink: '桃', sky: '水色' };
+let labelNames = {}; // 色→登録した名前
+
 function showMessage(text) {
   messageEl.textContent = text;
   messageEl.hidden = !text;
@@ -34,7 +37,9 @@ async function api(method, url, body) {
 
 async function load() {
   try {
-    render(await api('GET', '/api/board'));
+    const [columns, names] = await Promise.all([api('GET', '/api/board'), api('GET', '/api/labels')]);
+    labelNames = names;
+    render(columns);
   } catch (e) { /* メッセージ表示済み */ }
 }
 
@@ -54,7 +59,7 @@ function render(columns) {
 
 // 文字を1つ入力して送るフォーム（カードの追加・編集、列の追加、列名の変更で使う）
 // description、dueDate、tag、priority を指定すると説明文、期限日、ラベル、優先度の入力欄も付ける
-// （カードの追加・編集で使う。説明文、期限日、ラベルのなしは ''）
+// （カードの追加・編集で使う。説明文、期限日のなしは ''。tag は { labelColor, label }）
 function textForm({ className, placeholder, label, button, maxLength, value = '', description, dueDate, tag, priority, onSubmit }) {
   const form = document.createElement('form');
   form.className = className;
@@ -86,19 +91,15 @@ function textForm({ className, placeholder, label, button, maxLength, value = ''
     date.setAttribute('aria-label', '期限日（任意）');
     form.append(date);
   }
-  let tagInput;
+  let tagFields;
   if (tag !== undefined) {
-    tagInput = document.createElement('input');
-    tagInput.className = 'label-input';
-    tagInput.placeholder = 'ラベル（任意）';
-    tagInput.maxLength = 20;
-    tagInput.value = tag;
-    tagInput.setAttribute('aria-label', 'ラベル（任意）');
-    form.append(tagInput);
+    tagFields = labelFields(tag);
+    form.append(...tagFields.elements);
   }
   let select;
   if (priority !== undefined) {
     select = document.createElement('select');
+    select.className = 'priority-select';
     select.setAttribute('aria-label', '優先度');
     select.append(...[3, 2, 1].map((v) => new Option('優先度：' + PRIORITIES[v].text, v)));
     select.value = priority;
@@ -107,10 +108,51 @@ function textForm({ className, placeholder, label, button, maxLength, value = ''
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text) onSubmit(text, date?.value || null, tagInput?.value || null, noteInput?.value || null,
+    if (text) onSubmit(text, date?.value || null, tagFields?.value(), noteInput?.value || null,
       select && Number(select.value)); // タスク名が空欄なら送らない
   });
   return form;
+}
+
+// ラベルの色の選択と、名前の入力欄。色を選んだときだけ名前欄を出し、登録済みの名前を入れる
+function labelFields({ labelColor, label }) {
+  const select = document.createElement('select');
+  select.className = 'label-select';
+  select.setAttribute('aria-label', 'ラベルの色');
+  select.append(new Option('ラベル：なし', ''));
+  const legacy = !labelColor && label; // 色のない、以前からのラベル
+  if (legacy) select.append(new Option(`ラベル：そのまま（${label}）`, 'keep'));
+  for (const [color, text] of Object.entries(LABEL_COLORS)) {
+    select.append(new Option(`${text}：${labelNames[color] ?? '（未登録）'}`, color));
+  }
+  select.value = legacy ? 'keep' : labelColor ?? '';
+
+  const input = document.createElement('input');
+  input.className = 'label-input';
+  input.placeholder = 'ラベル名（20文字まで）';
+  input.maxLength = 20;
+  input.pattern = '.*\\S.*'; // 空白だけは不可
+  input.setAttribute('aria-label', 'ラベル名');
+
+  const fill = () => {
+    const color = select.value in LABEL_COLORS ? select.value : null;
+    input.hidden = input.disabled = !color;
+    input.value = (color && labelNames[color]) ?? '';
+    input.required = Boolean(color) && !labelNames[color];
+  };
+  select.addEventListener('change', fill);
+  fill();
+
+  return {
+    elements: [select, input],
+    value() {
+      if (select.value === 'keep') return { labelColor: null, label };
+      const color = select.value || null;
+      const name = input.value.trim();
+      // 名前を変えていなければ送らない（サーバーは登録済みの名前を使う）
+      return { labelColor: color, label: color && name !== labelNames[color] ? name || null : null };
+    },
+  };
 }
 
 function renderAddColumn() {
@@ -232,9 +274,9 @@ function renderColumn(col, isLast) {
   // 追加フォーム
   const form = textForm({
     className: 'add', placeholder: 'タスク名', label: col.name + 'に追加するタスク名',
-    button: '追加', maxLength: 200, description: '', dueDate: '', tag: '', priority: 2,
-    onSubmit: (title, dueDate, label, description, priority) =>
-      change('POST', '/api/cards', { columnId: col.id, title, dueDate, label, description, priority }),
+    button: '追加', maxLength: 200, description: '', dueDate: '', tag: {}, priority: 2,
+    onSubmit: (title, dueDate, tag, description, priority) =>
+      change('POST', '/api/cards', { columnId: col.id, title, dueDate, ...tag, description, priority }),
   });
 
   section.append(renderColumnHeader(col, isLast), renderSort(col), list, form);
@@ -295,10 +337,13 @@ function renderCard(card) {
 
   const parts = [check, title, edit, del];
   if (card.label) {
+    const row = document.createElement('div');
+    row.className = 'label-row';
     const tag = document.createElement('span');
-    tag.className = 'label';
+    tag.className = 'label ' + (card.labelColor ?? 'gray');
     tag.textContent = card.label; // HTMLとして解釈させない
-    parts.unshift(tag);
+    row.append(tag);
+    parts.unshift(row);
   }
   if (card.description) {
     const note = document.createElement('span');
@@ -317,10 +362,10 @@ function renderCard(card) {
     const form = textForm({
       className: 'add edit-card', placeholder: 'タスク名', label: card.title + 'の新しいタスク名',
       button: '保存', maxLength: 200, value: card.title,
-      description: card.description ?? '', dueDate: card.dueDate ?? '', tag: card.label ?? '',
+      description: card.description ?? '', dueDate: card.dueDate ?? '', tag: card,
       priority: card.priority,
-      onSubmit: (text, dueDate, label, description, priority) =>
-        change('PUT', `/api/cards/${card.id}`, { title: text, dueDate, label, description, priority }),
+      onSubmit: (text, dueDate, tag, description, priority) =>
+        change('PUT', `/api/cards/${card.id}`, { title: text, dueDate, ...tag, description, priority }),
     });
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.isComposing) return; // 日本語の変換中のEscは変換の取り消し

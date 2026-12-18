@@ -18,6 +18,7 @@ import org.hamcrest.Matchers;
 @AutoConfigureMockMvc
 class BoardApiTests {
     @Autowired MockMvc mvc;
+    @Autowired CardRepository cards;
 
     @Test
     void boardHasThreeColumns() throws Exception {
@@ -102,27 +103,65 @@ class BoardApiTests {
     @Transactional
     void cardLabel() throws Exception {
         String max = "あ".repeat(20);
-        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"columnId\":1,\"title\":\"a\",\"label\":\" 仕事 \"}"))
-            .andExpect(status().isCreated())
+        // 新しい色は名前が必要
+        postLabel("\"labelColor\":\"blue\"").andExpect(status().isBadRequest());
+        postLabel("\"labelColor\":\"blue\",\"label\":\"  \"").andExpect(status().isBadRequest());
+        postLabel("\"labelColor\":\"red\",\"label\":\"x\"").andExpect(status().isBadRequest());
+        postLabel("\"labelColor\":\"blue\",\"label\":\"" + max + "あ\"").andExpect(status().isBadRequest());
+        postLabel("\"label\":\"文字だけ\"").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/labels")).andExpect(jsonPath("$.blue").doesNotExist());
+
+        postLabel("\"labelColor\":\"blue\",\"label\":\" 仕事 \"").andExpect(status().isCreated())
+            .andExpect(jsonPath("$.labelColor").value("blue"))
             .andExpect(jsonPath("$.label").value("仕事"));
+        // 2枚目からは色だけでよい
+        postLabel("\"labelColor\":\"blue\"").andExpect(status().isCreated())
+            .andExpect(jsonPath("$.label").value("仕事"));
+        mvc.perform(get("/api/labels")).andExpect(jsonPath("$.blue").value("仕事"));
+
+        // 名前を変えると同じ色の全カードに反映する
         int id = addCard("b");
-        String url = "/api/cards/" + id;
-        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"title\":\"b\",\"label\":\"" + max + "\"}")).andExpect(status().isOk());
-        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"title\":\"b\",\"label\":\"" + max + "あ\"}")).andExpect(status().isBadRequest());
-        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"columnId\":1,\"title\":\"x\",\"label\":\"" + max + "あ\"}"))
-            .andExpect(status().isBadRequest());
-        mvc.perform(put(url + "/done").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"done\":true}")).andExpect(status().isOk());
-        mvc.perform(put(url + "/move").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"columnId\":2,\"position\":0}")).andExpect(status().isOk());
-        mvc.perform(get("/api/board")).andExpect(jsonPath("$[1].cards[0].label").value(max));
-        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"title\":\"b\",\"label\":\"   \"}")).andExpect(status().isOk());
-        mvc.perform(get("/api/board")).andExpect(jsonPath("$[1].cards[0].label").isEmpty());
+        editLabel(id, "\"labelColor\":\"blue\",\"label\":\"" + max + "\"").andExpect(status().isOk());
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].cards[*].label").value(Matchers.contains(max, max, max)));
+        editLabel(id, "\"labelColor\":\"blue\",\"label\":\"" + max + "あ\"").andExpect(status().isBadRequest());
+
+        // ラベルを消しても、色の名前は残る
+        editLabel(id, "\"labelColor\":null,\"label\":null").andExpect(status().isOk());
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].cards[2].label").isEmpty())
+            .andExpect(jsonPath("$[0].cards[2].labelColor").isEmpty());
+        mvc.perform(get("/api/labels")).andExpect(jsonPath("$.blue").value(max));
+    }
+
+    @Test
+    @Transactional
+    void labelWithoutColorIsKept() throws Exception {
+        Card card = new Card(1L, "以前のカード", 0);
+        card.setLabel("以前");
+        int id = cards.save(card).getId().intValue();
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].cards[0].label").value("以前"))
+            .andExpect(jsonPath("$[0].cards[0].labelColor").isEmpty());
+
+        editLabel(id, "\"label\":\"以前\"").andExpect(status().isOk());
+        editLabel(id, "\"label\":\"別の名前\"").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[0].cards[0].label").value("以前"));
+
+        editLabel(id, "\"labelColor\":\"sky\",\"label\":\"新\"").andExpect(status().isOk());
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].cards[0].label").value("新"))
+            .andExpect(jsonPath("$[0].cards[0].labelColor").value("sky"));
+    }
+
+    private ResultActions postLabel(String fields) throws Exception {
+        return mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":1,\"title\":\"a\"," + fields + "}"));
+    }
+
+    private ResultActions editLabel(int id, String fields) throws Exception {
+        return mvc.perform(put("/api/cards/" + id).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"b\"," + fields + "}"));
     }
 
     @Test
