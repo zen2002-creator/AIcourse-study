@@ -68,6 +68,34 @@ class BoardApiTests {
             .content("{\"title\":\"x\"}")).andExpect(status().isNotFound());
     }
 
+    @Test
+    @Transactional
+    void cardDueDate() throws Exception {
+        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":1,\"title\":\"期限あり\",\"dueDate\":\"2026-01-05\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.dueDate").value("2026-01-05"));
+        int id = addCard("期限なし");
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].cards[0].dueDate").value("2026-01-05"))
+            .andExpect(jsonPath("$[0].cards[1].dueDate").isEmpty());
+
+        String url = "/api/cards/" + id;
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"期限なし\",\"dueDate\":\"2026-12-31\"}")).andExpect(status().isOk());
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[0].cards[1].dueDate").value("2026-12-31"));
+        for (String date : new String[] {"2026-02-30", "2026/01/05", "abc"}) {
+            mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"x\",\"dueDate\":\"" + date + "\"}")).andExpect(status().isBadRequest());
+            mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"columnId\":1,\"title\":\"x\",\"dueDate\":\"" + date + "\"}"))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"期限なし\",\"dueDate\":null}")).andExpect(status().isOk());
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[0].cards[1].dueDate").isEmpty());
+    }
+
     // 以下はデータを後に残さないよう、テストごとにロールバックする
     @Test
     @Transactional

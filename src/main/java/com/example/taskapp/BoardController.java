@@ -1,5 +1,6 @@
 package com.example.taskapp;
 
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,11 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class BoardController {
-    record CardDto(Long id, String title, boolean done) {}
+    record CardDto(Long id, String title, boolean done, LocalDate dueDate) {}
     record ColumnDto(Long id, String name, List<CardDto> cards) {}
-    record NewCard(Long columnId, String title) {}
+    record NewCard(Long columnId, String title, LocalDate dueDate) {}
     record MoveCard(Long columnId, int position) {}
-    record CardTitle(String title) {}
+    record CardEdit(String title, LocalDate dueDate) {}
     record DoneFlag(boolean done) {}
     record ColumnName(String name) {}
 
@@ -31,7 +32,7 @@ public class BoardController {
         return columns.findAllByOrderBySortOrderAsc().stream()
             .map(c -> new ColumnDto(c.getId(), c.getName(),
                 cards.findByColumnIdOrderBySortOrderAscIdAsc(c.getId()).stream()
-                    .map(k -> new CardDto(k.getId(), k.getTitle(), k.isDone())).toList()))
+                    .map(BoardController::toDto).toList()))
             .toList();
     }
 
@@ -43,14 +44,16 @@ public class BoardController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "列が存在しません");
         }
         int next = cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()).size();
-        Card c = cards.save(new Card(req.columnId(), title, next));
-        return new CardDto(c.getId(), c.getTitle(), c.isDone());
+        Card card = new Card(req.columnId(), title, next);
+        card.setDueDate(req.dueDate());
+        return toDto(cards.save(card));
     }
 
     @PutMapping("/cards/{id}")
-    public void editCard(@PathVariable Long id, @RequestBody CardTitle req) {
+    public void editCard(@PathVariable Long id, @RequestBody CardEdit req) {
         Card card = find(id);
         card.setTitle(cardTitle(req.title()));
+        card.setDueDate(req.dueDate()); // null なら期限を消去
         cards.save(card);
     }
 
@@ -119,6 +122,10 @@ public class BoardController {
         }
         cards.deleteAll(cards.findByColumnIdOrderBySortOrderAscIdAsc(id));
         columns.delete(column);
+    }
+
+    private static CardDto toDto(Card c) {
+        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate());
     }
 
     private String cardTitle(String value) {

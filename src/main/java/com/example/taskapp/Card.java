@@ -1,6 +1,7 @@
 package com.example.taskapp;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 
 /** カード。どの列に属するか（columnId）と、列内の順番（sortOrder）を持つ。 */
 @Entity
@@ -17,6 +18,8 @@ public class Card {
     private boolean done;
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+    @Column(name = "due_date")
+    private LocalDate dueDate; // 期限なしは null
 
     protected Card() {}
     public Card(Long columnId, String title, int sortOrder) {
@@ -28,6 +31,8 @@ public class Card {
     public String getTitle() { return title; }
     public boolean isDone() { return done; }
     public int getSortOrder() { return sortOrder; }
+    public LocalDate getDueDate() { return dueDate; }
+    public void setDueDate(LocalDate dueDate) { this.dueDate = dueDate; }
     public void setColumnId(Long columnId) { this.columnId = columnId; }
     public void setTitle(String title) { this.title = title; }
     public void setDone(boolean done) { this.done = done; }

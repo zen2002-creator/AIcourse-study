@@ -29,6 +29,7 @@ erDiagram
         varchar title "タスク名（200文字まで）"
         boolean is_done "完了チェック"
         int sort_order "列内の順番"
+        date due_date "期限日（なしはNULL）"
     }
 ```
 

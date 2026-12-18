@@ -47,7 +47,8 @@ function render(columns) {
 }
 
 // 文字を1つ入力して送るフォーム（カードの追加・編集、列の追加、列名の変更で使う）
-function textForm({ className, placeholder, label, button, maxLength, value = '', onSubmit }) {
+// dueDate を指定すると期限日の入力欄も付ける（カードの追加・編集で使う。期限なしは ''）
+function textForm({ className, placeholder, label, button, maxLength, value = '', dueDate, onSubmit }) {
   const form = document.createElement('form');
   form.className = className;
   const input = document.createElement('input');
@@ -58,10 +59,20 @@ function textForm({ className, placeholder, label, button, maxLength, value = ''
   const btn = document.createElement('button');
   btn.textContent = button;
   form.append(input, btn);
+  let date;
+  if (dueDate !== undefined) {
+    date = document.createElement('input');
+    date.type = 'date';
+    date.max = '9999-12-31';
+    date.value = dueDate;
+    date.title = '期限日（任意）';
+    date.setAttribute('aria-label', '期限日（任意）');
+    form.append(date);
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text) onSubmit(text); // 空欄は送らない
+    if (text) onSubmit(text, date?.value || null); // タスク名が空欄なら送らない
   });
   return form;
 }
@@ -144,12 +155,30 @@ function renderColumn(col, isLast) {
   // 追加フォーム
   const form = textForm({
     className: 'add', placeholder: 'タスク名', label: col.name + 'に追加するタスク名',
-    button: '追加', maxLength: 200,
-    onSubmit: (title) => change('POST', '/api/cards', { columnId: col.id, title }),
+    button: '追加', maxLength: 200, dueDate: '',
+    onSubmit: (title, dueDate) => change('POST', '/api/cards', { columnId: col.id, title, dueDate }),
   });
 
   section.append(renderColumnHeader(col, isLast), list, form);
   return section;
+}
+
+// 今日の日付（パソコンの時刻）を YYYY-MM-DD にする
+function today() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// カード右下の期限表示。未完了で今日より前なら「期限切れ」
+function renderDue(card) {
+  const [year, month, day] = card.dueDate.split('-').map(Number);
+  const overdue = !card.done && card.dueDate < today();
+  const due = document.createElement('span');
+  due.className = 'due' + (overdue ? ' overdue' : '');
+  due.textContent = (overdue ? '期限切れ ' : '') + `${month}/${day}`;
+  due.title = `${year}年${month}月${day}日`;
+  return due;
 }
 
 function renderCard(card) {
@@ -177,16 +206,19 @@ function renderCard(card) {
   del.textContent = '削除';
   del.addEventListener('click', () => change('DELETE', `/api/cards/${card.id}`));
 
+  const parts = [check, title, edit, del];
+  if (card.dueDate) parts.push(renderDue(card));
+
   edit.addEventListener('click', () => {
     const form = textForm({
       className: 'add edit-card', placeholder: 'タスク名', label: card.title + 'の新しいタスク名',
-      button: '保存', maxLength: 200, value: card.title,
-      onSubmit: (text) => change('PUT', `/api/cards/${card.id}`, { title: text }),
+      button: '保存', maxLength: 200, value: card.title, dueDate: card.dueDate ?? '',
+      onSubmit: (text, dueDate) => change('PUT', `/api/cards/${card.id}`, { title: text, dueDate }),
     });
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.isComposing) return; // 日本語の変換中のEscは変換の取り消し
       el.draggable = true;
-      el.replaceChildren(check, title, edit, del);
+      el.replaceChildren(...parts);
       edit.focus();
     });
     el.draggable = false; // 入力欄の文字をマウスで選択できるようにする
@@ -194,7 +226,7 @@ function renderCard(card) {
     form.querySelector('input').select();
   });
 
-  el.append(check, title, edit, del);
+  el.append(...parts);
   return el;
 }
 
