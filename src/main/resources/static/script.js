@@ -172,6 +172,33 @@ function renderSort(col) {
   return label;
 }
 
+// ドラッグ中のカード（dragover では e.dataTransfer の中身が読めないので覚えておく）
+let dragged = null;
+
+// 落とした位置より上にあるカードの数が、新しい順番。cards は動かすカードを除いた列内のカード
+function dropPosition(list, id, y) {
+  const cards = [...list.querySelectorAll('.card')].filter((el) => el.dataset.id !== id);
+  const index = cards.findIndex((el) => {
+    const r = el.getBoundingClientRect();
+    return y < r.top + r.height / 2;
+  });
+  return { cards, position: index < 0 ? cards.length : index };
+}
+
+function clearDropLine(root) {
+  root.querySelectorAll('.drop-before, .drop-after')
+    .forEach((el) => el.classList.remove('drop-before', 'drop-after'));
+}
+
+// 挿入位置の線。並び替え条件がある別の列へは、条件で位置が決まるので出さない
+function showDropLine(list, col, y) {
+  clearDropLine(list);
+  if (!dragged || (col.sortKey && dragged.parentElement !== list)) return;
+  const { cards, position } = dropPosition(list, dragged.dataset.id, y);
+  if (position < cards.length) cards[position].classList.add('drop-before');
+  else cards.at(-1)?.classList.add('drop-after');
+}
+
 function renderColumn(col, isLast) {
   const section = document.createElement('section');
   section.className = 'column';
@@ -182,22 +209,23 @@ function renderColumn(col, isLast) {
   col.cards.forEach((card) => list.appendChild(renderCard(card)));
 
   // ドロップ先の設定
-  section.addEventListener('dragover', (e) => { e.preventDefault(); section.classList.add('over'); });
+  section.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    section.classList.add('over');
+    showDropLine(list, col, e.clientY);
+  });
   section.addEventListener('dragleave', (e) => {
-    if (!section.contains(e.relatedTarget)) section.classList.remove('over');
+    if (section.contains(e.relatedTarget)) return;
+    section.classList.remove('over');
+    clearDropLine(section);
   });
   section.addEventListener('drop', (e) => {
     e.preventDefault();
     section.classList.remove('over');
+    clearDropLine(section);
     const id = e.dataTransfer.getData('text/plain');
     if (!id) return;
-    // 落とした位置より上にあるカードの数が、新しい順番
-    const cards = [...list.querySelectorAll('.card')].filter((el) => el.dataset.id !== id);
-    let position = cards.length;
-    for (let i = 0; i < cards.length; i++) {
-      const r = cards[i].getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) { position = i; break; }
-    }
+    const { position } = dropPosition(list, id, e.clientY);
     change('PUT', `/api/cards/${id}/move`, { columnId: col.id, position });
   });
 
@@ -236,7 +264,16 @@ function renderCard(card) {
   el.className = 'card' + (card.done ? ' done' : '');
   el.draggable = true;
   el.dataset.id = card.id;
-  el.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', String(card.id)));
+  el.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData('text/plain', String(card.id));
+    dragged = el;
+  });
+  // Escで取り消したときや、列の外で離したときも表示を消す
+  el.addEventListener('dragend', () => {
+    dragged = null;
+    clearDropLine(boardEl);
+    boardEl.querySelectorAll('.column.over').forEach((c) => c.classList.remove('over'));
+  });
 
   const check = document.createElement('input');
   check.type = 'checkbox';

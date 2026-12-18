@@ -251,6 +251,29 @@ class BoardApiTests {
         sort(999, "\"due\"").andExpect(status().isNotFound());
     }
 
+    @Test
+    @Transactional
+    void reorderCardsInColumn() throws Exception {
+        addSortCard(1, "a", 2, null);
+        addSortCard(1, "b", 2, null);
+        int c = addSortCard(1, "c", 2, null);
+        int d = addSortCard(1, "d", 2, null);
+
+        move(d, 1, 0); // 先頭へ
+        assertOrder(0, "d", "a", "b", "c");
+        move(d, 1, 2); // 中間へ
+        assertOrder(0, "a", "b", "d", "c");
+        move(d, 1, 3); // 末尾へ
+        assertOrder(0, "a", "b", "c", "d");
+        move(c, 1, -5); // 範囲外は先頭・末尾
+        assertOrder(0, "c", "a", "b", "d");
+        move(c, 1, 99);
+        assertOrder(0, "a", "b", "d", "c");
+
+        mvc.perform(delete("/api/cards/" + d)).andExpect(status().isOk());
+        assertOrder(0, "a", "b", "c");
+    }
+
     private int addSortCard(int columnId, String title, int priority, String due) throws Exception {
         String dueJson = due == null ? "null" : "\"" + due + "\"";
         String body = mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
