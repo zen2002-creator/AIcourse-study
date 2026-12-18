@@ -32,17 +32,40 @@ class BoardApiTests {
 
     @Test
     void addMoveDoneDelete() throws Exception {
-        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
-            .content("{\"columnId\":1,\"title\":\"テスト\"}")).andExpect(status().isCreated());
-        mvc.perform(put("/api/cards/1/move").contentType(MediaType.APPLICATION_JSON)
+        int id = addCard("テスト");
+        mvc.perform(put("/api/cards/" + id + "/move").contentType(MediaType.APPLICATION_JSON)
             .content("{\"columnId\":2,\"position\":0}")).andExpect(status().isOk());
-        mvc.perform(put("/api/cards/1/done").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/cards/" + id + "/done").contentType(MediaType.APPLICATION_JSON)
             .content("{\"done\":true}")).andExpect(status().isOk());
         mvc.perform(get("/api/board"))
             .andExpect(jsonPath("$[1].cards[0].title").value("テスト"))
             .andExpect(jsonPath("$[1].cards[0].done").value(true));
-        mvc.perform(delete("/api/cards/1")).andExpect(status().isOk());
-        mvc.perform(delete("/api/cards/1")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/cards/" + id)).andExpect(status().isOk());
+        mvc.perform(delete("/api/cards/" + id)).andExpect(status().isNotFound());
+    }
+
+    private int addCard(String title) throws Exception {
+        String body = mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":1,\"title\":\"" + title + "\"}")).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    @Test
+    @Transactional
+    void editCardTitle() throws Exception {
+        int id = addCard("変更前");
+        mvc.perform(put("/api/cards/" + id).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\" 変更後 \"}")).andExpect(status().isOk());
+        for (String title : new String[] {"  ", "あ".repeat(201)}) {
+            mvc.perform(put("/api/cards/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"" + title + "\"}")).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[0].cards[0].title").value("変更後"))
+            .andExpect(jsonPath("$[0].cards[0].done").value(false));
+        mvc.perform(put("/api/cards/999999").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"x\"}")).andExpect(status().isNotFound());
     }
 
     // 以下はデータを後に残さないよう、テストごとにロールバックする

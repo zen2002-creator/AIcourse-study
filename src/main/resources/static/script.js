@@ -46,7 +46,7 @@ function render(columns) {
   boardEl.replaceChildren(...columns.map((col) => renderColumn(col, isLast)), renderAddColumn());
 }
 
-// 文字を1つ入力して送るフォーム（カードの追加、列の追加、列名の変更で使う）
+// 文字を1つ入力して送るフォーム（カードの追加・編集、列の追加、列名の変更で使う）
 function textForm({ className, placeholder, label, button, maxLength, value = '', onSubmit }) {
   const form = document.createElement('form');
   form.className = className;
@@ -169,11 +169,32 @@ function renderCard(card) {
   title.className = 'title';
   title.textContent = card.title; // HTMLとして解釈させない
 
+  const edit = document.createElement('button');
+  edit.textContent = '編集';
+  edit.setAttribute('aria-label', card.title + 'を編集');
+
   const del = document.createElement('button');
   del.textContent = '削除';
   del.addEventListener('click', () => change('DELETE', `/api/cards/${card.id}`));
 
-  el.append(check, title, del);
+  edit.addEventListener('click', () => {
+    const form = textForm({
+      className: 'add edit-card', placeholder: 'タスク名', label: card.title + 'の新しいタスク名',
+      button: '保存', maxLength: 200, value: card.title,
+      onSubmit: (text) => change('PUT', `/api/cards/${card.id}`, { title: text }),
+    });
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.isComposing) return; // 日本語の変換中のEscは変換の取り消し
+      el.draggable = true;
+      el.replaceChildren(check, title, edit, del);
+      edit.focus();
+    });
+    el.draggable = false; // 入力欄の文字をマウスで選択できるようにする
+    el.replaceChildren(form);
+    form.querySelector('input').select();
+  });
+
+  el.append(check, title, edit, del);
   return el;
 }
 

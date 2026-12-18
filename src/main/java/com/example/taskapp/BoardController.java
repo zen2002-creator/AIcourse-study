@@ -13,6 +13,7 @@ public class BoardController {
     record ColumnDto(Long id, String name, List<CardDto> cards) {}
     record NewCard(Long columnId, String title) {}
     record MoveCard(Long columnId, int position) {}
+    record CardTitle(String title) {}
     record DoneFlag(boolean done) {}
     record ColumnName(String name) {}
 
@@ -37,16 +38,20 @@ public class BoardController {
     @PostMapping("/cards")
     @ResponseStatus(HttpStatus.CREATED)
     public CardDto add(@RequestBody NewCard req) {
-        String title = req.title() == null ? "" : req.title().trim();
-        if (title.isEmpty() || title.length() > 200) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスク名は1〜200文字で入力してください");
-        }
+        String title = cardTitle(req.title());
         if (req.columnId() == null || !columns.existsById(req.columnId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "列が存在しません");
         }
         int next = cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()).size();
         Card c = cards.save(new Card(req.columnId(), title, next));
         return new CardDto(c.getId(), c.getTitle(), c.isDone());
+    }
+
+    @PutMapping("/cards/{id}")
+    public void editCard(@PathVariable Long id, @RequestBody CardTitle req) {
+        Card card = find(id);
+        card.setTitle(cardTitle(req.title()));
+        cards.save(card);
     }
 
     /** カードを別の列（または同じ列の別の位置）へ移し、移動先の順番を振り直す。 */
@@ -114,6 +119,14 @@ public class BoardController {
         }
         cards.deleteAll(cards.findByColumnIdOrderBySortOrderAscIdAsc(id));
         columns.delete(column);
+    }
+
+    private String cardTitle(String value) {
+        String title = value == null ? "" : value.trim();
+        if (title.isEmpty() || title.length() > 200) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスク名は1〜200文字で入力してください");
+        }
+        return title;
     }
 
     private String columnName(ColumnName req) {
