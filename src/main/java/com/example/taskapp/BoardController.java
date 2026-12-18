@@ -14,6 +14,7 @@ public class BoardController {
     record NewCard(Long columnId, String title) {}
     record MoveCard(Long columnId, int position) {}
     record DoneFlag(boolean done) {}
+    record ColumnName(String name) {}
 
     private final BoardColumnRepository columns;
     private final CardRepository cards;
@@ -83,6 +84,49 @@ public class BoardController {
         cards.delete(card);
         cards.flush();
         renumber(col);
+    }
+
+    /** 列を右端に追加する。 */
+    @PostMapping("/columns")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ColumnDto addColumn(@RequestBody ColumnName req) {
+        String name = columnName(req);
+        int next = columns.findAllByOrderBySortOrderAsc().stream()
+            .mapToInt(BoardColumn::getSortOrder).max().orElse(0) + 1;
+        BoardColumn c = columns.save(new BoardColumn(name, next));
+        return new ColumnDto(c.getId(), c.getName(), List.of());
+    }
+
+    @PutMapping("/columns/{id}")
+    public void renameColumn(@PathVariable Long id, @RequestBody ColumnName req) {
+        BoardColumn column = findColumn(id);
+        column.setName(columnName(req));
+        columns.save(column);
+    }
+
+    /** 列を、中のカードごと削除する。最後の1列は残す。 */
+    @DeleteMapping("/columns/{id}")
+    @Transactional
+    public void deleteColumn(@PathVariable Long id) {
+        BoardColumn column = findColumn(id);
+        if (columns.count() <= 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "最後の列は削除できません");
+        }
+        cards.deleteAll(cards.findByColumnIdOrderBySortOrderAscIdAsc(id));
+        columns.delete(column);
+    }
+
+    private String columnName(ColumnName req) {
+        String name = req.name() == null ? "" : req.name().trim();
+        if (name.isEmpty() || name.length() > 50) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "列名は1〜50文字で入力してください");
+        }
+        return name;
+    }
+
+    private BoardColumn findColumn(Long id) {
+        return columns.findById(id).orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "列が見つかりません"));
     }
 
     private Card find(Long id) {

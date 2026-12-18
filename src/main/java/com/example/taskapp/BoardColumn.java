@@ -20,4 +20,5 @@ public class BoardColumn {
     public Long getId() { return id; }
     public String getName() { return name; }
     public int getSortOrder() { return sortOrder; }
+    public void setName(String name) { this.name = name; }
 }

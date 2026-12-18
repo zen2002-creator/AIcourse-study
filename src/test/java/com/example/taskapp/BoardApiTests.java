@@ -3,7 +3,9 @@ package com.example.taskapp;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -41,5 +43,45 @@ class BoardApiTests {
             .andExpect(jsonPath("$[1].cards[0].done").value(true));
         mvc.perform(delete("/api/cards/1")).andExpect(status().isOk());
         mvc.perform(delete("/api/cards/1")).andExpect(status().isNotFound());
+    }
+
+    // 以下はデータを後に残さないよう、テストごとにロールバックする
+    @Test
+    @Transactional
+    void addRenameDeleteColumn() throws Exception {
+        String body = mvc.perform(post("/api/columns").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\" 保留 \"}")).andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(body, "$.id");
+        mvc.perform(put("/api/columns/" + id).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"レビュー\"}")).andExpect(status().isOk());
+        String card = mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":" + id + ",\"title\":\"消えるカード\"}"))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int cardId = JsonPath.read(card, "$.id");
+        mvc.perform(get("/api/board"))
+            .andExpect(jsonPath("$[3].name").value("レビュー"))
+            .andExpect(jsonPath("$[3].cards.length()").value(1));
+        mvc.perform(delete("/api/columns/" + id)).andExpect(status().isOk());
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(delete("/api/cards/" + cardId)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional
+    void invalidColumnOperationsAreRejected() throws Exception {
+        for (String name : new String[] {"  ", "あ".repeat(51)}) {
+            String json = "{\"name\":\"" + name + "\"}";
+            mvc.perform(post("/api/columns").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+            mvc.perform(put("/api/columns/1").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(put("/api/columns/999").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"x\"}")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/columns/999")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/columns/1")).andExpect(status().isOk());
+        mvc.perform(delete("/api/columns/2")).andExpect(status().isOk());
+        mvc.perform(delete("/api/columns/3")).andExpect(status().isBadRequest());
     }
 }

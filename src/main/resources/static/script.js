@@ -2,6 +2,7 @@
 
 const boardEl = document.getElementById('board');
 const messageEl = document.getElementById('message');
+const SAVE_FAILED = 'サーバーとの通信に失敗しました。操作は保存されていません。';
 
 function showMessage(text) {
   messageEl.textContent = text;
@@ -20,7 +21,7 @@ async function api(method, url, body) {
     showMessage('');
     return res.status === 200 && res.headers.get('Content-Type')?.includes('json') ? res.json() : null;
   } catch (e) {
-    showMessage('サーバーとの通信に失敗しました。操作は保存されていません。');
+    showMessage(SAVE_FAILED);
     throw e;
   }
 }
@@ -33,20 +34,87 @@ async function load() {
 
 // 変更したら、サーバーに保存してから画面を作り直す
 async function change(method, url, body) {
-  try { await api(method, url, body); } catch (e) { /* メッセージ表示済み */ }
+  let failed = false;
+  try { await api(method, url, body); } catch (e) { failed = true; }
   await load();
+  // 読み直しに成功するとメッセージが消えるので、保存の失敗はもう一度表示する
+  if (failed) showMessage(SAVE_FAILED);
 }
 
 function render(columns) {
-  boardEl.replaceChildren(...columns.map(renderColumn));
+  const isLast = columns.length === 1;
+  boardEl.replaceChildren(...columns.map((col) => renderColumn(col, isLast)), renderAddColumn());
 }
 
-function renderColumn(col) {
-  const section = document.createElement('section');
-  section.className = 'column';
+// 文字を1つ入力して送るフォーム（カードの追加、列の追加、列名の変更で使う）
+function textForm({ className, placeholder, label, button, maxLength, value = '', onSubmit }) {
+  const form = document.createElement('form');
+  form.className = className;
+  const input = document.createElement('input');
+  input.placeholder = placeholder;
+  input.maxLength = maxLength;
+  input.value = value;
+  input.setAttribute('aria-label', label);
+  const btn = document.createElement('button');
+  btn.textContent = button;
+  form.append(input, btn);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (text) onSubmit(text); // 空欄は送らない
+  });
+  return form;
+}
+
+function renderAddColumn() {
+  return textForm({
+    className: 'add add-column', placeholder: '列名', label: '追加する列の名前',
+    button: '列を追加', maxLength: 50,
+    onSubmit: (name) => change('POST', '/api/columns', { name }),
+  });
+}
+
+function renderColumnHeader(col, isLast) {
+  const header = document.createElement('div');
+  header.className = 'column-header';
 
   const h2 = document.createElement('h2');
   h2.textContent = col.name;
+
+  const rename = document.createElement('button');
+  rename.textContent = '名前変更';
+  rename.addEventListener('click', () => {
+    const form = textForm({
+      className: 'add rename', placeholder: '列名', label: col.name + 'の新しい名前',
+      button: '保存', maxLength: 50, value: col.name,
+      onSubmit: (name) => change('PUT', `/api/columns/${col.id}`, { name }),
+    });
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      form.replaceWith(header);
+      rename.focus();
+    });
+    header.replaceWith(form);
+    form.querySelector('input').select();
+  });
+
+  const del = document.createElement('button');
+  del.textContent = '削除';
+  del.setAttribute('aria-label', col.name + 'の列を削除');
+  del.disabled = isLast;
+  if (isLast) del.title = '最後の列は削除できません';
+  del.addEventListener('click', () => {
+    const message = `列「${col.name}」を削除しますか？\n中のカード${col.cards.length}枚も削除され、元に戻せません。`;
+    if (confirm(message)) change('DELETE', `/api/columns/${col.id}`);
+  });
+
+  header.append(h2, rename, del);
+  return header;
+}
+
+function renderColumn(col, isLast) {
+  const section = document.createElement('section');
+  section.className = 'column';
 
   const list = document.createElement('div');
   list.className = 'cards';
@@ -74,23 +142,13 @@ function renderColumn(col) {
   });
 
   // 追加フォーム
-  const form = document.createElement('form');
-  form.className = 'add';
-  const input = document.createElement('input');
-  input.placeholder = 'タスク名';
-  input.maxLength = 200;
-  input.setAttribute('aria-label', col.name + 'に追加するタスク名');
-  const btn = document.createElement('button');
-  btn.textContent = '追加';
-  form.append(input, btn);
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const title = input.value.trim();
-    if (!title) return; // 空欄は追加しない
-    change('POST', '/api/cards', { columnId: col.id, title });
+  const form = textForm({
+    className: 'add', placeholder: 'タスク名', label: col.name + 'に追加するタスク名',
+    button: '追加', maxLength: 200,
+    onSubmit: (title) => change('POST', '/api/cards', { columnId: col.id, title }),
   });
 
-  section.append(h2, list, form);
+  section.append(renderColumnHeader(col, isLast), list, form);
   return section;
 }
 
