@@ -12,6 +12,7 @@ AIcourse-study project
 | 4.3〜4.4 | データの流れ、ER図 | [docs/data-design.md](docs/data-design.md) |
 | 5 | 非機能要件、技術構成 | [docs/non-functional-requirements.md](docs/non-functional-requirements.md) |
 | 6〜7 | 対象外の機能、今後追加する機能 | [docs/scope.md](docs/scope.md) |
+| - | 画面プロトタイプ（認識合わせ用） | [prototype/](prototype/README.md) |
 | 8 | 開発の進め方と完成の条件 | このページ（下記） |
 
 ### 1. 概要と目的

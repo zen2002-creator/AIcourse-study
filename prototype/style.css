@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Meiryo", "Hiragino Sans", sans-serif; background: #f3f4f6; color: #222; }
+.app-header { background: #2563eb; color: #fff; font-size: 20px; font-weight: bold; padding: 14px 20px; }
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px; align-items: start; }
+.column { background: #e5e7eb; border-radius: 8px; display: flex; flex-direction: column; min-height: 300px; }
+.column h2 { margin: 0; padding: 12px; font-size: 16px; }
+.cards { flex: 1; padding: 0 8px; min-height: 120px; border-radius: 6px; }
+.cards.drag-over { background: #bfdbfe; }
+.card { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 6px; padding: 8px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.15); cursor: grab; }
+.card.dragging { opacity: .4; }
+.card .name { flex: 1; word-break: break-all; }
+.card.done .name { text-decoration: line-through; color: #888; }
+.card button { background: #ef4444; color: #fff; border: 0; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.add-form { display: flex; gap: 6px; padding: 8px; }
+.add-form input { flex: 1; min-width: 0; padding: 6px; border: 1px solid #ccc; border-radius: 4px; }
+.add-form button { background: #2563eb; color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
