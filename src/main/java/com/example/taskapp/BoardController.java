@@ -10,11 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class BoardController {
-    record CardDto(Long id, String title, boolean done, LocalDate dueDate) {}
+    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label) {}
     record ColumnDto(Long id, String name, List<CardDto> cards) {}
-    record NewCard(Long columnId, String title, LocalDate dueDate) {}
+    record NewCard(Long columnId, String title, LocalDate dueDate, String label) {}
     record MoveCard(Long columnId, int position) {}
-    record CardEdit(String title, LocalDate dueDate) {}
+    record CardEdit(String title, LocalDate dueDate, String label) {}
     record DoneFlag(boolean done) {}
     record ColumnName(String name) {}
 
@@ -46,6 +46,7 @@ public class BoardController {
         int next = cards.findByColumnIdOrderBySortOrderAscIdAsc(req.columnId()).size();
         Card card = new Card(req.columnId(), title, next);
         card.setDueDate(req.dueDate());
+        card.setLabel(cardLabel(req.label()));
         return toDto(cards.save(card));
     }
 
@@ -54,6 +55,7 @@ public class BoardController {
         Card card = find(id);
         card.setTitle(cardTitle(req.title()));
         card.setDueDate(req.dueDate()); // null なら期限を消去
+        card.setLabel(cardLabel(req.label())); // 空ならラベルを消去
         cards.save(card);
     }
 
@@ -125,7 +127,7 @@ public class BoardController {
     }
 
     private static CardDto toDto(Card c) {
-        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate());
+        return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate(), c.getLabel());
     }
 
     private String cardTitle(String value) {
@@ -134,6 +136,14 @@ public class BoardController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "タスク名は1〜200文字で入力してください");
         }
         return title;
+    }
+
+    private String cardLabel(String value) {
+        String label = value == null ? "" : value.trim();
+        if (label.length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ラベルは20文字以内で入力してください");
+        }
+        return label.isEmpty() ? null : label;
     }
 
     private String columnName(ColumnName req) {

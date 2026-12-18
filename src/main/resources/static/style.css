@@ -19,4 +19,6 @@ h1 { margin: 0 0 12px; font-size: 22px; }
 .add { display: flex; flex-wrap: wrap; gap: 6px; }
 .add input { flex: 1; min-width: 0; padding: 6px; }
 .add input[type=date] { order: 1; flex-basis: 100%; } /* 期限日は2段目 */
+.add input.label-input { order: 2; flex-basis: 100%; } /* ラベルは3段目 */
+.label { flex-basis: 100%; font-size: 12px; font-weight: bold; color: #475569; overflow-wrap: anywhere; }
 .edit-card { flex: 1; min-width: 0; }
