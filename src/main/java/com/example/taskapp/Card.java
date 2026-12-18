@@ -2,6 +2,7 @@ package com.example.taskapp;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import org.hibernate.annotations.ColumnDefault;
 
 /** カード。どの列に属するか（columnId）と、列内の順番（sortOrder）を持つ。 */
 @Entity
@@ -22,6 +23,9 @@ public class Card {
     private LocalDate dueDate; // 期限なしは null
     @Column(length = 20)
     private String label; // ラベルなしは null
+    @Column(nullable = false)
+    @ColumnDefault("2") // 既存のカードは「中」になる
+    private int priority = 2; // 1=低、2=中、3=高
 
     @Column(length = 200)
     private String description; // 説明なしは null
@@ -42,6 +46,8 @@ public class Card {
     public void setLabel(String label) { this.label = label; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public int getPriority() { return priority; }
+    public void setPriority(int priority) { this.priority = priority; }
     public void setColumnId(Long columnId) { this.columnId = columnId; }
     public void setTitle(String title) { this.title = title; }
     public void setDone(boolean done) { this.done = done; }

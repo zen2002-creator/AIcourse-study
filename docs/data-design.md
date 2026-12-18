@@ -32,6 +32,7 @@ erDiagram
         date due_date "期限日（なしはNULL）"
         varchar label "ラベル（20文字まで、なしはNULL）"
         varchar description "説明文（200文字まで、なしはNULL）"
+        int priority "優先度（1=低、2=中、3=高。初期値2）"
     }
 ```
 

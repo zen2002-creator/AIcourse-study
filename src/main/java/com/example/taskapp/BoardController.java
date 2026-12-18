@@ -10,11 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 public class BoardController {
-    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label, String description) {}
+    record CardDto(Long id, String title, boolean done, LocalDate dueDate, String label, String description, int priority) {}
     record ColumnDto(Long id, String name, List<CardDto> cards) {}
-    record NewCard(Long columnId, String title, LocalDate dueDate, String label, String description) {}
+    record NewCard(Long columnId, String title, LocalDate dueDate, String label, String description, Integer priority) {}
     record MoveCard(Long columnId, int position) {}
-    record CardEdit(String title, LocalDate dueDate, String label, String description) {}
+    record CardEdit(String title, LocalDate dueDate, String label, String description, Integer priority) {}
     record DoneFlag(boolean done) {}
     record ColumnName(String name) {}
 
@@ -48,6 +48,7 @@ public class BoardController {
         card.setDueDate(req.dueDate());
         card.setLabel(cardLabel(req.label()));
         card.setDescription(cardDescription(req.description()));
+        card.setPriority(cardPriority(req.priority(), card.getPriority()));
         return toDto(cards.save(card));
     }
 
@@ -57,6 +58,7 @@ public class BoardController {
         card.setTitle(cardTitle(req.title()));
         card.setDueDate(req.dueDate()); // null なら期限を消去
         card.setLabel(cardLabel(req.label())); // 空ならラベルを消去
+        card.setPriority(cardPriority(req.priority(), card.getPriority()));
         card.setDescription(cardDescription(req.description())); // 空なら説明文を消去
         cards.save(card);
     }
@@ -130,7 +132,7 @@ public class BoardController {
 
     private static CardDto toDto(Card c) {
         return new CardDto(c.getId(), c.getTitle(), c.isDone(), c.getDueDate(), c.getLabel(),
-            c.getDescription());
+            c.getDescription(), c.getPriority());
     }
 
     private String cardTitle(String value) {
@@ -156,6 +158,15 @@ public class BoardController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error);
         }
         return text.isEmpty() ? null : text;
+    }
+
+    /** 省略（null）のときは今の値のまま。 */
+    private int cardPriority(Integer value, int current) {
+        if (value == null) return current;
+        if (value < 1 || value > 3) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "優先度は1〜3で指定してください");
+        }
+        return value;
     }
 
     private String columnName(ColumnName req) {

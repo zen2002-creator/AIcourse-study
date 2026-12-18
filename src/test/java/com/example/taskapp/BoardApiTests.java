@@ -150,6 +150,34 @@ class BoardApiTests {
         mvc.perform(get("/api/board")).andExpect(jsonPath("$[1].cards[0].description").isEmpty());
     }
 
+    @Test
+    @Transactional
+    void cardPriority() throws Exception {
+        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":1,\"title\":\"a\",\"priority\":3}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.priority").value(3));
+        int id = addCard("b");
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[0].cards[1].priority").value(2));
+        String url = "/api/cards/" + id;
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"b\",\"priority\":1}")).andExpect(status().isOk());
+        mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"title\":\"b\"}")).andExpect(status().isOk());
+        for (int bad : new int[] {0, 4}) {
+            mvc.perform(put(url).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"b\",\"priority\":" + bad + "}")).andExpect(status().isBadRequest());
+            mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"columnId\":1,\"title\":\"x\",\"priority\":" + bad + "}"))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(put(url + "/done").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"done\":true}")).andExpect(status().isOk());
+        mvc.perform(put(url + "/move").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"columnId\":2,\"position\":0}")).andExpect(status().isOk());
+        mvc.perform(get("/api/board")).andExpect(jsonPath("$[1].cards[0].priority").value(1));
+    }
+
     // 以下はデータを後に残さないよう、テストごとにロールバックする
     @Test
     @Transactional

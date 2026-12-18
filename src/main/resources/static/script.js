@@ -4,6 +4,12 @@ const boardEl = document.getElementById('board');
 const messageEl = document.getElementById('message');
 const SAVE_FAILED = 'サーバーとの通信に失敗しました。操作は保存されていません。';
 
+const PRIORITIES = {
+  3: { text: '高', className: 'high' },
+  2: { text: '中', className: 'middle' },
+  1: { text: '低', className: 'low' },
+};
+
 function showMessage(text) {
   messageEl.textContent = text;
   messageEl.hidden = !text;
@@ -47,8 +53,9 @@ function render(columns) {
 }
 
 // 文字を1つ入力して送るフォーム（カードの追加・編集、列の追加、列名の変更で使う）
-// description、dueDate、tag を指定すると説明文、期限日、ラベルの入力欄も付ける（カードの追加・編集で使う。なしは ''）
-function textForm({ className, placeholder, label, button, maxLength, value = '', description, dueDate, tag, onSubmit }) {
+// description、dueDate、tag、priority を指定すると説明文、期限日、ラベル、優先度の入力欄も付ける
+// （カードの追加・編集で使う。説明文、期限日、ラベルのなしは ''）
+function textForm({ className, placeholder, label, button, maxLength, value = '', description, dueDate, tag, priority, onSubmit }) {
   const form = document.createElement('form');
   form.className = className;
   const input = document.createElement('input');
@@ -89,10 +96,19 @@ function textForm({ className, placeholder, label, button, maxLength, value = ''
     tagInput.setAttribute('aria-label', 'ラベル（任意）');
     form.append(tagInput);
   }
+  let select;
+  if (priority !== undefined) {
+    select = document.createElement('select');
+    select.setAttribute('aria-label', '優先度');
+    select.append(...[3, 2, 1].map((v) => new Option('優先度：' + PRIORITIES[v].text, v)));
+    select.value = priority;
+    form.append(select);
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
-    if (text) onSubmit(text, date?.value || null, tagInput?.value || null, noteInput?.value || null); // タスク名が空欄なら送らない
+    if (text) onSubmit(text, date?.value || null, tagInput?.value || null, noteInput?.value || null,
+      select && Number(select.value)); // タスク名が空欄なら送らない
   });
   return form;
 }
@@ -175,9 +191,9 @@ function renderColumn(col, isLast) {
   // 追加フォーム
   const form = textForm({
     className: 'add', placeholder: 'タスク名', label: col.name + 'に追加するタスク名',
-    button: '追加', maxLength: 200, description: '', dueDate: '', tag: '',
-    onSubmit: (title, dueDate, label, description) =>
-      change('POST', '/api/cards', { columnId: col.id, title, dueDate, label, description }),
+    button: '追加', maxLength: 200, description: '', dueDate: '', tag: '', priority: 2,
+    onSubmit: (title, dueDate, label, description, priority) =>
+      change('POST', '/api/cards', { columnId: col.id, title, dueDate, label, description, priority }),
   });
 
   section.append(renderColumnHeader(col, isLast), list, form);
@@ -241,6 +257,10 @@ function renderCard(card) {
     note.title = card.description;
     parts.push(note);
   }
+  const priority = document.createElement('span');
+  priority.className = 'priority ' + PRIORITIES[card.priority].className;
+  priority.textContent = '優先度：' + PRIORITIES[card.priority].text;
+  parts.unshift(priority);
   if (card.dueDate) parts.push(renderDue(card));
 
   edit.addEventListener('click', () => {
@@ -248,8 +268,9 @@ function renderCard(card) {
       className: 'add edit-card', placeholder: 'タスク名', label: card.title + 'の新しいタスク名',
       button: '保存', maxLength: 200, value: card.title,
       description: card.description ?? '', dueDate: card.dueDate ?? '', tag: card.label ?? '',
-      onSubmit: (text, dueDate, label, description) =>
-        change('PUT', `/api/cards/${card.id}`, { title: text, dueDate, label, description }),
+      priority: card.priority,
+      onSubmit: (text, dueDate, label, description, priority) =>
+        change('PUT', `/api/cards/${card.id}`, { title: text, dueDate, label, description, priority }),
     });
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.isComposing) return; // 日本語の変換中のEscは変換の取り消し
