@@ -24,7 +24,7 @@
 ### 5.2 技術構成
 - **技術:** HTML、CSS、JavaScript（ライブラリなし）
 - **保存先:** RDB。開発中は H2（ファイルに保存するRDB。`data/` フォルダに作られる）を使う。Spring Data JPA でアクセスし、接続先の設定を変えれば MySQL や PostgreSQL にも切り替えられる
-- **土台:** Spring Boot（Java 21、Maven）。画面のファイルを配り、画面からの依頼（API）を受けてRDBに保存・読み込みする
+- **土台:** Spring Boot（Java 25、Gradle）。画面のファイルを配り、画面からの依頼（API）を受けてRDBに保存・読み込みする
 - **ファイル:** index.html、style.css、script.js（`src/main/resources/static/` に置く）
 - **起動:** `.\mvnw.cmd spring-boot:run` を実行し、ブラウザで http://localhost:8080 を開く。止めるときは Ctrl + C
 - **管理:** Git と GitHub（公開リポジトリのため、個人情報は含めない）
