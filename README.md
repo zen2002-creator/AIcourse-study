@@ -15,6 +15,17 @@ AIcourse-study project
 | - | 画面プロトタイプ（認識合わせ用） | [prototype/](prototype/README.md) |
 | 8 | 開発の進め方と完成の条件 | このページ（下記） |
 
+### 起動方法
+必要なもの: Java 25、Docker Desktop。コマンドはこのフォルダで実行する（PowerShell）。
+
+1. Docker Desktop を起動する
+2. 初回のみ: `.env.example` を `.env` にコピーして、パスワードを決めて書く
+3. データベースを起動する: `docker compose up -d --wait`
+4. アプリを起動する: `.\gradlew.bat bootRun`
+5. ブラウザで http://localhost:8080 を開く
+
+アプリは Ctrl+C、データベースは `docker compose stop` で止める。データは Docker のボリュームに残る。
+
 ### 1. 概要と目的
 やるべきことをカードにして、進み具合を一目で確認できるTrello風のWebアプリを作る。
 

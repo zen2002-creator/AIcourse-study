@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17
+    # Docker Desktop を起動するとDBも起動する（docker compose stop で止めた場合を除く）
+    restart: unless-stopped
+    # 接続を受けられるようになるまで docker compose up -d --wait で待てるようにする
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "taskapp", "-d", "taskapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      POSTGRES_DB: taskapp
+      POSTGRES_USER: taskapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env に POSTGRES_PASSWORD を書いてください}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:

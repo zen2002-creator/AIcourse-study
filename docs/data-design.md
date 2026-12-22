@@ -43,4 +43,15 @@ erDiagram
     }
 ```
 
+### テーブル定義の管理
+テーブル定義は [src/main/resources/db/migration](../src/main/resources/db/migration) の SQL で管理し、アプリの起動時に Flyway が未適用の分を順に適用する。ER図の「FK」は参照関係を表すもので、DB の外部キー制約は付けていない。
+
+列の追加・削除・名前の変更は、次のように行う。
+
+1. 適用済みの SQL は書き換えず、新しいファイルを追加する（例: `V2__rename_card_title.sql`。`V` の後は連番、`__` の後は内容）
+2. 変更の SQL を書く（例: `ALTER TABLE card RENAME COLUMN title TO name;`、`ALTER TABLE card DROP COLUMN label;`）
+3. 対応する Java のクラス（`Card.java` など）も同じ内容に直す。合っていないと起動時にエラーになる
+
+列を削除すると、その列のデータは元に戻せない。
+
 関連: [技術構成](non-functional-requirements.md#52-技術構成)／[画面構成](screens.md)
