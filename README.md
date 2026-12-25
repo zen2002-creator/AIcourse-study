@@ -55,3 +55,11 @@ AIcourse-study project
 - [ ] F1〜F6が対象ブラウザで動く
 - [ ] 再読み込み後も、ブラウザを閉じて開き直した後も、アプリを再起動した後も、カードが同じ列に残る
 - [ ] ソースコードがGitHubに反映されている
+
+### 9. 起動方法（開発）
+1. `.env.example` を `.env` にコピーし、`POSTGRES_PASSWORD` を決める（初回のみ）
+2. `docker compose up -d` でデータベース（PostgreSQL）を起動する
+3. `.\gradlew.bat bootRun` でサーバー（8080番）を起動する
+4. `frontend/` で `npm install`（初回のみ）と `npm run dev` を実行し、http://localhost:5173 を開く
+
+止めるときは、Ctrl + C と `docker compose stop` を実行する。詳しくは[技術構成](docs/non-functional-requirements.md#52-技術構成)を参照。

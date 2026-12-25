@@ -1,0 +1,113 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, searchUrl, SAVE_FAILED, PRIORITIES, LABEL_COLORS } from './api.js';
+import Column from './Column.jsx';
+import TextForm from './TextForm.jsx';
+
+const NO_FILTER = { q: '', priority: '', labelColor: '', done: '' };
+
+export default function App() {
+  const [columns, setColumns] = useState([]);
+  const [labelNames, setLabelNames] = useState({});
+  const [message, setMessage] = useState('');
+  const [version, setVersion] = useState(0); // 読み直すたびに増やし、入力欄を初期化する
+  const [filter, setFilter] = useState(NO_FILTER);
+  const [matchIds, setMatchIds] = useState(null); // 検索条件に一致したカードの id。条件なしは null
+  const filterRef = useRef(filter);
+  const searchSeq = useRef(0);
+  const dragRef = useRef(null);
+
+  // 検索条件に一致するカードを調べる（条件が変わっただけのときは、入力欄を初期化しない）
+  const search = useCallback(async (f) => {
+    const seq = ++searchSeq.current;
+    const url = searchUrl(f);
+    try {
+      const cards = url ? await api('GET', url) : null;
+      if (seq !== searchSeq.current) return; // 新しい検索が始まっていたら捨てる
+      setMatchIds(cards && new Set(cards.map((c) => c.id)));
+      setMessage('');
+    } catch {
+      if (seq === searchSeq.current) setMessage(SAVE_FAILED);
+    }
+  }, []);
+
+  const load = useCallback(async () => {
+    try {
+      const [cols, names] = await Promise.all([api('GET', '/api/board'), api('GET', '/api/labels')]);
+      const url = searchUrl(filterRef.current);
+      const seq = ++searchSeq.current;
+      const found = url ? await api('GET', url) : null;
+      if (seq !== searchSeq.current) return;
+      setColumns(cols);
+      setLabelNames(names);
+      setMatchIds(found && new Set(found.map((c) => c.id)));
+      setVersion((v) => v + 1);
+      setMessage('');
+    } catch {
+      setMessage(SAVE_FAILED);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  // 検索条件が変わったら調べ直す（キーワードは入力が止まってから）
+  useEffect(() => {
+    filterRef.current = filter;
+    const timer = setTimeout(() => search(filter), filter.q ? 250 : 0);
+    return () => clearTimeout(timer);
+  }, [filter, search]);
+
+  // 変更したら、サーバーに保存してから読み直す
+  async function change(method, url, body) {
+    let failed = false;
+    try { await api(method, url, body); } catch { failed = true; }
+    await load();
+    // 読み直しに成功するとメッセージが消えるので、保存の失敗はもう一度表示する
+    if (failed) setMessage(SAVE_FAILED);
+  }
+
+  const filtering = matchIds !== null;
+  const shown = columns.reduce((n, c) => n + (filtering ? c.cards.filter((k) => matchIds.has(k.id)).length : 0), 0);
+  const set = (key) => (e) => setFilter((f) => ({ ...f, [key]: e.target.value }));
+
+  return (
+    <>
+      <h1>タスク管理アプリ</h1>
+      {message && <p id="message" role="alert">{message}</p>}
+      <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
+        <input type="search" placeholder="タスク名・説明文を検索" aria-label="キーワード" value={filter.q}
+          onChange={set('q')} />
+        <select aria-label="優先度で絞り込む" value={filter.priority} onChange={set('priority')}>
+          <option value="">優先度：すべて</option>
+          {[3, 2, 1].map((v) => <option key={v} value={v}>優先度：{PRIORITIES[v].text}</option>)}
+        </select>
+        <select aria-label="ラベルの色で絞り込む" value={filter.labelColor} onChange={set('labelColor')}>
+          <option value="">ラベル：すべて</option>
+          {Object.entries(LABEL_COLORS).map(([c, t]) => (
+            <option key={c} value={c}>{t}：{labelNames[c] ?? '（未登録）'}</option>
+          ))}
+        </select>
+        <select aria-label="完了で絞り込む" value={filter.done} onChange={set('done')}>
+          <option value="">完了：すべて</option>
+          <option value="false">未完了</option>
+          <option value="true">完了</option>
+        </select>
+        {filtering && (
+          <>
+            <button type="button" onClick={() => setFilter(NO_FILTER)}>条件をクリア</button>
+            <span className="search-count" role="status">{shown}件が一致</span>
+          </>
+        )}
+      </form>
+      <main id="board">
+        {columns.map((col) => (
+          <Column key={`${version}-${col.id}`} col={col} total={col.cards.length} filtering={filtering}
+            cards={filtering ? col.cards.filter((k) => matchIds.has(k.id)) : col.cards}
+            isLast={columns.length === 1} labelNames={labelNames} dragRef={dragRef} change={change} />
+        ))}
+        <TextForm key={`add-${version}`} className="add add-column" placeholder="列名" label="追加する列の名前"
+          button="列を追加" maxLength={50} labelNames={labelNames}
+          onSubmit={(name) => change('POST', '/api/columns', { name })} />
+      </main>
+    </>
+  );
+}

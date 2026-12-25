@@ -24,6 +24,7 @@ Docker Desktop と Node.js LTS を入れる（このPCにはない）。JDK は 
 - 既存の Java ファイルは変更しない。
 
 ## 3. フロントエンド: React
+実施: #9。React 化を先に行い、その上に検索欄（キーワード・優先度・ラベルの色・完了で絞り込み。一致しないカードを隠し、列ごとに件数を表示。検索中はドラッグ無効）を付ける。検索は実装済みの `GET /api/cards` を使う。
 - `frontend/` に Vite + React（JavaScript）。`/api` は `localhost:8080` へ中継する。Gradle との連携設定は入れず、開発時は Spring Boot と `npm run dev` を別々に起動する。
 - `src/main/resources/static/` の画面を移す。`style.css` は流用し、`script.js` の動作（保存後の読み直し、失敗の表示、ドラッグの挿入線、Esc で取り消し、削除確認、期限切れ表示）を保つ。
 
