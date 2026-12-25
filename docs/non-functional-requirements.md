@@ -22,10 +22,28 @@
 | N14 | 可用性・バックアップ | 自分のパソコンでアプリを起動している間だけ使える（稼働時間は保証しない）。バックアップ機能は作らないが、Docker のボリューム（db-data）に保存データがある。退避は pg_dump で行える | 利用者への説明を確認する |
 
 ### 5.2 技術構成
-- **画面:** React（JavaScript、Vite）。`frontend/` に置く。検索欄では、サーバーの検索 API（`GET /api/cards`）で絞り込む
-- **保存先:** PostgreSQL（Docker で起動。`compose.yaml`）。Spring Data JPA でアクセスする。パスワードは `.env` に書く
-- **土台:** Spring Boot（Java 25、Gradle）。画面からの依頼（API）を受けてRDBに保存・読み込みする
-- **起動:** ① `docker compose up -d` ② `.\gradlew.bat bootRun` ③ `frontend/` で `npm install`（初回のみ）と `npm run dev` を実行し、ブラウザで http://localhost:5173 を開く。止めるときは Ctrl + C と `docker compose stop`
-- **管理:** Git と GitHub（公開リポジトリのため、個人情報は含めない）
+バージョンは 2026-12-25 時点で動作を確認したもの。`build.gradle` と `frontend/package.json` が正で、変えたらここも直す。
+
+| 区分 | 技術 | バージョン | 用途 |
+| --- | --- | --- | --- |
+| 言語（バックエンド） | Java（Temurin） | 25 | サーバーの実装。Gradle の toolchain で 25 に固定 |
+| フレームワーク | Spring Boot | 4.2.0 | API の提供（spring-boot-starter-webmvc） |
+| ORM | Spring Data JPA（Hibernate） | Hibernate 7.4.15 | DB へのアクセス。`ddl-auto=validate` |
+| マイグレーション | Flyway | 12.11.0 | 起動時にテーブル定義（`db/migration`）を適用 |
+| ビルド | Gradle（Wrapper） | 9.9.4 | `gradlew` で実行。事前の Gradle インストールは不要 |
+| DB | PostgreSQL（Docker イメージ `postgres:17`） | 17 | データの保存。`compose.yaml` で起動 |
+| DB ドライバ | PostgreSQL JDBC | 42.7.14 | Java から PostgreSQL へ接続 |
+| テスト | JUnit 5 + Testcontainers | Spring Boot 管理 | 本物の PostgreSQL でAPIをテスト（Docker が必要） |
+| 画面 | React | 19.3.1 | 画面の実装（JavaScript） |
+| ビルドツール | Vite（@vitejs/plugin-react） | 8.4.6（6.4.0） | 開発サーバー（5173番）とビルド |
+| 静的解析 | ESLint | 9.39.5 | `npm run lint` |
+| 実行環境（フロント） | Node.js / npm | 26.15.1 / 11.21.3 | `frontend/` の実行。確認した版 |
+| コンテナ | Docker Desktop | - | DB の起動に使う |
+| 管理 | Git と GitHub | - | 公開リポジトリのため、個人情報は含めない |
+
+- **画面:** `frontend/` に置く。検索欄では、サーバーの検索 API（`GET /api/cards`）で絞り込む。詳しくは[フロントエンド設計](frontend.md)
+- **サーバー:** 画面からの依頼（API）を受けてRDBに保存・読み込みする。詳しくは[バックエンド設計](backend.md)
+- **保存先:** Spring Data JPA でアクセスする。パスワードは `.env` に書く
+- **起動:** ① `docker compose up -d --wait` ② `.\gradlew.bat bootRun` ③ `frontend/` で `npm install`（初回のみ）と `npm run dev` を実行し、ブラウザで http://localhost:5173 を開く。止めるときは Ctrl + C と `docker compose stop`
 
 関連: [機能要件（F1〜F6）](functional-requirements.md)／[データ設計](data-design.md)
