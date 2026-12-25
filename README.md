@@ -52,6 +52,7 @@
 | --- | --- |
 | [バックエンド設計](docs/backend.md) | 構成、API 一覧、DB とマイグレーション、テスト |
 | [フロントエンド設計](docs/frontend.md) | コンポーネント構成、動作の方針、コマンド |
+| [技術スタック比較](docs/tech-stack.md) | 講師の構成との比較、バージョン一覧 |
 | [データ設計](docs/data-design.md) | データの流れ、ER 図 |
 | [画面設計](docs/screens.md) | 画面構成、画面一覧、画面遷移 |
 | [画面プロトタイプ](prototype/README.md) | 認識合わせ用のプロトタイプ |
