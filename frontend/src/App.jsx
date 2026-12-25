@@ -47,6 +47,8 @@ export default function App() {
     }
   }, []);
 
+  // マウント時の初期読み込み。load 内の setState は意図した動作
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { load(); }, [load]);
 
   // 検索条件が変わったら調べ直す（キーワードは入力が止まってから）
