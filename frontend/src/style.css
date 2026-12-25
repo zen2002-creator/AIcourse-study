@@ -1,0 +1,57 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px 24px; font-family: sans-serif; background: #eef1f5; }
+h1 { margin: 0 0 12px; font-size: 22px; }
+#message { background: #fde8e8; color: #9b1c1c; padding: 8px 12px; border-radius: 4px; }
+#board { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding: 2px 2px 8px; }
+.column { flex: 1; min-width: 280px; background: #dfe3ea; border-radius: 6px; padding: 10px; }
+.column.over { outline: 2px dashed #3b82f6; }
+.column-header { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.column h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.rename { margin-bottom: 8px; }
+.sort { display: block; margin-bottom: 8px; font-size: 12px; text-align: right; }
+.add-column { flex: 0 0 220px; }
+.cards { min-height: 40px; }
+.card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fff; border-radius: 4px;
+  padding: 8px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.2); cursor: grab; }
+/* 挿入位置の線。擬似要素で描くのでカードの位置はずれない */
+.card.drop-before, .card.drop-after { position: relative; }
+.card.drop-before::before, .card.drop-after::after { content: ''; position: absolute; left: 0; right: 0;
+  height: 3px; border-radius: 2px; background: #3b82f6; }
+.card.drop-before::before { top: -6px; }
+.card.drop-after::after { bottom: -6px; }
+.card.done .title { text-decoration: line-through; color: #888; }
+.title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.description { flex-basis: 100%; min-width: 0; font-size: 12px; color: #555; overflow: hidden; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.due { flex-basis: 100%; text-align: right; font-size: 12px; color: #555; }
+.due.overdue { color: #c81e1e; font-weight: bold; }
+.add { display: flex; flex-wrap: wrap; gap: 6px; }
+.add input { flex: 1; min-width: 0; padding: 6px; }
+.add input.description-input { order: 1; flex-basis: 100%; } /* 説明文は2段目 */
+.add input[type=date] { order: 2; flex-basis: 100%; } /* 期限日は3段目 */
+.add select { flex-basis: 100%; min-width: 0; padding: 6px; }
+.add select.label-select { order: 3; } /* ラベルの色は4段目 */
+.add input.label-input { order: 4; flex-basis: 100%; } /* ラベル名は5段目 */
+.add select.priority-select { order: 5; } /* 優先度は最後 */
+.priority { flex-basis: 100%; font-size: 12px; font-weight: bold; }
+.priority.high { color: #c81e1e; }
+.priority.middle { color: #b45309; }
+.priority.low { color: #6b7280; }
+.label-row { flex-basis: 100%; min-width: 0; }
+.label { display: inline-block; max-width: 100%; padding: 2px 8px; border-radius: 10px; font-size: 12px;
+  font-weight: bold; overflow-wrap: anywhere; }
+.label.blue { background: #bfdbfe; color: #1e3a8a; }
+.label.green { background: #bbf7d0; color: #14532d; }
+.label.purple { background: #e9d5ff; color: #581c87; }
+.label.pink { background: #fbcfe8; color: #831843; }
+.label.sky { background: #cffafe; color: #155e75; }
+.label.gray { background: #e5e7eb; color: #374151; }
+.edit-card { flex: 1; min-width: 0; }
+
+/* 検索欄 */
+.search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.search input[type=search] { flex: 1; min-width: 200px; max-width: 360px; padding: 6px; }
+.search select { padding: 6px; }
+.search-count { font-size: 12px; color: #555; }
+.count { font-size: 12px; font-weight: normal; color: #555; }
+.empty { font-size: 12px; color: #666; padding: 4px 0; }
