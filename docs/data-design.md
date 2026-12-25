@@ -6,10 +6,10 @@
 ```mermaid
 flowchart LR
     User([利用者]) -->|操作| UI[画面]
-    UI -->|イベント| JS[script.js]
+    UI -->|イベント| JS[React]
     JS -->|再表示| UI
     JS -->|API呼び出し fetch| API[Spring Boot]
-    API -->|SQLで保存・読み込み| DB[(RDB: H2)]
+    API -->|SQLで保存・読み込み| DB[(RDB: PostgreSQL)]
 ```
 
 ## 4.4 ER図

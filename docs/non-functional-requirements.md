@@ -17,16 +17,15 @@
 | N9 | 信頼性（異常時） | サーバーとの通信や保存に失敗したら画面に知らせる（保存されていない操作を成功と見せない）。不正な入力（空のタスク名など）はサーバー側でも拒否する | アプリを止めた状態で操作する。APIに空のタスク名を送る |
 | N10 | セキュリティ | 入力した文字はHTMLとして解釈せず、文字のまま表示する | タグを含むタスク名を追加する |
 | N11 | プライバシー | タスクのデータは、自分のパソコン上のアプリ（localhost）とデータベースファイルだけで扱い、外部へ送信しない | 開発者ツールの通信記録を確認する |
-| N12 | データの保護 | データベースファイルは暗号化しないため、個人情報や機密情報は入力しない前提とする。データベースファイル（data/）はGitHubに送らない | 利用者への説明と .gitignore を確認する |
-| N13 | 保守性 | HTML、CSS、JavaScriptをファイルで分け、サーバーとの通信は関数にまとめる。DBの接続先は設定ファイルだけで変えられる | コードと application.properties を確認する |
-| N14 | 可用性・バックアップ | 自分のパソコンでアプリを起動している間だけ使える（稼働時間は保証しない）。バックアップ機能は作らないが、data/ フォルダをコピーすれば保存データを退避できる | 利用者への説明を確認する |
+| N12 | データの保護 | データベースは暗号化しないため、個人情報や機密情報は入力しない前提とする。データベースのパスワード（.env）はGitHubに送らない | 利用者への説明と .gitignore を確認する |
+| N13 | 保守性 | 画面（React）とサーバー（Spring Boot）を分け、サーバーとの通信は関数にまとめる。DBの接続先は設定ファイルだけで変えられる | コードと application.properties を確認する |
+| N14 | 可用性・バックアップ | 自分のパソコンでアプリを起動している間だけ使える（稼働時間は保証しない）。バックアップ機能は作らないが、Docker のボリューム（db-data）に保存データがある。退避は pg_dump で行える | 利用者への説明を確認する |
 
 ### 5.2 技術構成
-- **技術:** HTML、CSS、JavaScript（ライブラリなし）
-- **保存先:** RDB。開発中は H2（ファイルに保存するRDB。`data/` フォルダに作られる）を使う。Spring Data JPA でアクセスし、接続先の設定を変えれば MySQL や PostgreSQL にも切り替えられる
-- **土台:** Spring Boot（Java 25、Gradle）。画面のファイルを配り、画面からの依頼（API）を受けてRDBに保存・読み込みする
-- **ファイル:** index.html、style.css、script.js（`src/main/resources/static/` に置く）
-- **起動:** `.\mvnw.cmd spring-boot:run` を実行し、ブラウザで http://localhost:8080 を開く。止めるときは Ctrl + C
+- **画面:** React（JavaScript、Vite）。`frontend/` に置く。検索欄では、サーバーの検索 API（`GET /api/cards`）で絞り込む
+- **保存先:** PostgreSQL（Docker で起動。`compose.yaml`）。Spring Data JPA でアクセスする。パスワードは `.env` に書く
+- **土台:** Spring Boot（Java 25、Gradle）。画面からの依頼（API）を受けてRDBに保存・読み込みする
+- **起動:** ① `docker compose up -d` ② `.\gradlew.bat bootRun` ③ `frontend/` で `npm install`（初回のみ）と `npm run dev` を実行し、ブラウザで http://localhost:5173 を開く。止めるときは Ctrl + C と `docker compose stop`
 - **管理:** Git と GitHub（公開リポジトリのため、個人情報は含めない）
 
 関連: [機能要件（F1〜F6）](functional-requirements.md)／[データ設計](data-design.md)
