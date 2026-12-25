@@ -21,5 +21,10 @@
 - `main` には直接コミットも push もしない。force push もしない。変更は必ずプルリクエスト経由にする。
 - コミットメッセージとPR本文に、イシュー番号を入れる（PR本文は `Closes #番号`）。
 - PR のマージはユーザーが行う。Claude はマージしない。
+- ユーザーが「マージした」と伝えたら、次の順で片付ける。
+  1. `git checkout main` と `git pull --ff-only` で最新にする。
+  2. `git fetch --prune` で、リモートで消えた追跡ブランチを消す。
+  3. マージ済みのローカルブランチを `git branch -d <ブランチ名>` で消す。`-d` はマージ済みでないと拒否されるので、拒否されたら強制せずユーザーに伝える（`-D` は使わない）。
+  - 消すのはそのイシューで自分が切ったブランチだけ。例外の3ブランチ（`chore/claude-deny-rules` `feature/context-meter` `feature/stack-migration`）や、他のブランチは消さない。
 - `main` への push など、このルールに反する依頼を受けたら実行せず、先にユーザーへ確認する。
 - 既存の `chore/claude-deny-rules` `feature/context-meter` `feature/stack-migration` は規約前のブランチなので、名前はそのまま使う（例外）。
