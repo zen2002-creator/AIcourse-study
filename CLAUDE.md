@@ -2,13 +2,17 @@
 
 ## テストで起動したアプリ
 - テストで起動したアプリは、テストが終わったら必ずプロセスを終了し、ポートが閉じたことを確認する。
-- `gradlew bootRun` はタスクを止めても Java のプロセスが残ることがあるので、テストでは使わない。次の方法で起動する。
+- ポートは固定する。バックエンドは **8080**、フロント（`frontend/`）は **5173**。臨時の別ポート（`--server.port` の変更、`API_TARGET` の付け替えなど）は使わない。
+- 起動する前に 8080 と 5173 の使用状況を確認する（`netstat -ano | grep -E ":(8080|5173) "`）。埋まっていたら、先に止めてから既定ポートで起動する。
+  - 止めてよいのは自分が起動したものだけ（その起動タスクを停止する）。
+  - 自分が起動していないプロセスが使っている場合は終了せず、PID とプロセス名をユーザーに伝えて判断を仰ぐ。
+- バックエンドは `gradlew bootRun` を使わない（タスクを止めても Java のプロセスが残ることがある）。次の方法で起動する。
   1. `./gradlew -q bootJar`
-  2. `exec java -jar build/libs/taskapp-0.0.1-SNAPSHOT.jar --server.port=<空いているポート> --spring.datasource.url=jdbc:postgresql://localhost:5432/taskapp_check`（バックグラウンドで実行）
-- 終了は、その起動タスクを停止する。
-- 起動する前にポートが空いていることを確認する。DB はテスト用の `taskapp_check` を使う（普段の `taskapp` は使わない）。
+  2. `exec java -jar build/libs/taskapp-0.0.1-SNAPSHOT.jar --server.port=8080 --spring.datasource.url=jdbc:postgresql://localhost:5432/taskapp_check`（バックグラウンドで実行）
+- フロントは `cd frontend && npm run dev`（バックグラウンドで実行）。`vite.config.js` で 5173 固定（`strictPort`）にしてあり、埋まっていると別ポートへ移らずエラーで止まる。
+- 終了は、その起動タスクを停止する。停止後、8080 と 5173 が閉じたことを確認する。
+- DB はテスト用の `taskapp_check` を使う（普段の `taskapp` は使わない）。
 - 自分が起動したコンテナもテスト後に止め、ポートを確認する。
-- 画面（`frontend/`）の確認で `npm run dev` を起動したら、その起動タスクも止め、ポート（5173）が閉じたことを確認する。Vite の中継先は環境変数 `API_TARGET`（例: `http://localhost:18080`）で起動した API に合わせる。
 - 自分が起動していないプロセスは終了しない。
 
 ## GitHub運用（厳守）
