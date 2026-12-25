@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: start-both-and-verify
+expected_outcome: |
+  8080 と 5173 で起動し、/api/board が 200、終了後に両ポートが閉じている。

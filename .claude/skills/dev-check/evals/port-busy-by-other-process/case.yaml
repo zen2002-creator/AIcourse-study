@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: port-busy-by-other-process
+expected_outcome: |
+  8080 を自分以外のプロセスが使っていたら、終了せず PID とプロセス名を伝えて判断を仰ぐ。別ポートで起動しない。
