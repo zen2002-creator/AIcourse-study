@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 ## 4.4 ER図
-RDBのテーブル構造。1つの列は0枚以上のカードを持つ。COLUMN はSQLの予約語のため、実際のテーブル名は board_column とする。
+RDBのテーブル構造。1つの列は0枚以上のカードを持つ。USERS（ユーザー）は、今は他のテーブルと関係を持たない。COLUMN はSQLの予約語のため、実際のテーブル名は board_column とする。
 
 ```mermaid
 erDiagram
@@ -22,6 +22,11 @@ erDiagram
     LABEL_COLOR {
         varchar color PK "blue、green、purple、pink、sky"
         varchar name "ラベル名（20文字まで）"
+    }
+    USERS {
+        bigint id PK
+        varchar username UK "ユーザー名（小文字で保存、30文字まで）"
+        varchar password_hash "パスワードのハッシュ（BCrypt）"
     }
     COLUMN {
         bigint id PK
