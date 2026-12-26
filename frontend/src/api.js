@@ -15,7 +15,7 @@ export async function api(method, url, body) {
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error('status ' + res.status);
+  if (!res.ok) throw Object.assign(new Error('status ' + res.status), { status: res.status });
   return res.status === 200 && res.headers.get('Content-Type')?.includes('json') ? res.json() : null;
 }
 

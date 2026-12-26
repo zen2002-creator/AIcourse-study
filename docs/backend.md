@@ -11,16 +11,19 @@ Spring Boot（Java 25）で作った API サーバー。画面（React）から�
 | --- | --- | --- |
 | Controller | `BoardController` | ボード・カード・列の操作 API（`/api`） |
 | | `CardController` | カードの検索・取得 API（`/api/cards`） |
+| | `UserController` | ユーザー登録 API（`/api/users`） |
 | Service | `BoardService` | 列の追加・名前変更・削除・並べ替え、ボード全体の取得 |
 | | `CardService` | カードの追加・編集・移動・完了・削除・検索、ラベル一覧 |
-| Repository | `BoardColumnRepository` `CardRepository` `LabelColorRepository` | Spring Data JPA による DB アクセス |
-| Entity | `BoardColumn` `Card` `LabelColor` | テーブルに対応するクラス |
-| その他 | `CardResponse` `CardSearchCondition` | 返却用の形、検索条件 |
+| | `UserService` | ユーザー登録の検証とパスワードのハッシュ化 |
+| Repository | `BoardColumnRepository` `CardRepository` `LabelColorRepository` `UserRepository` | Spring Data JPA による DB アクセス |
+| Entity | `BoardColumn` `Card` `LabelColor` `User` | テーブルに対応するクラス |
+| その他 | `CardResponse` `CardSearchCondition` `UserResponse` | 返却用の形、検索条件 |
 | | `DataInitializer` | 列が1つもない初回起動時だけ「未着手・作業中・完了」を作る |
 
 ## API 一覧
 | メソッド | パス | 内容 |
 | --- | --- | --- |
+| POST | `/api/users` | ユーザーの新規登録（201。本文: `username` `password`。入力の不正は400、使用済みの名前は409） |
 | GET | `/api/board` | 全列とカードを取得 |
 | GET | `/api/labels` | ラベルの色と名前の一覧 |
 | GET | `/api/cards` | カード検索。条件: `q` `columnId` `done` `priority` `labelColor` `dueBefore`（すべて任意） |
@@ -38,7 +41,7 @@ Spring Boot（Java 25）で作った API サーバー。画面（React）から�
 空のタスク名など不正な入力はサーバー側でも拒否する（[N9](non-functional-requirements.md#51-非機能要件)）。
 
 ## データベース
-- テーブル: `board_column` `card` `label_color`。定義は `src/main/resources/db/migration/V1__create_tables.sql`。ER図は[データ設計](data-design.md)
+- テーブル: `board_column` `card` `label_color` `users`。定義は `src/main/resources/db/migration/`。ER図は[データ設計](data-design.md)
 - テーブルの変更は **Flyway** で行う。適用済みの SQL は書き換えず、`V2__...sql` のように追加する。Hibernate はテーブルを変更せず、Java のクラスと合っているかだけ確認する（`ddl-auto=validate`）
 - 接続先は `src/main/resources/application.properties`。パスワードは `.env` の `POSTGRES_PASSWORD` から読む（GitHub に送らない）
 - 動作確認用のデータ: `src/main/resources/db/seed/test-data.sql`
@@ -50,6 +53,7 @@ Spring Boot（Java 25）で作った API サーバー。画面（React）から�
 | --- | --- |
 | `BoardApiTests` | ボード・カード・列の API |
 | `CardSearchApiTests` | カード検索 API |
+| `UserApiTests` | ユーザー登録 API |
 | `ServiceLayerApiTests` | Service 層を通した動作 |
 | `TaskappApplicationTests` | アプリが起動できること |
 

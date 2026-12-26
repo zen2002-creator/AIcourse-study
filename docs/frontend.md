@@ -12,6 +12,7 @@
 | `src/Column.jsx` | 列。カードの並び、ドラッグでの移動（挿入線）、列名の変更・削除 |
 | `src/Card.jsx` | カード1枚。完了チェック、優先度・ラベル・期限（期限切れ表示）、削除確認 |
 | `src/TextForm.jsx` | 追加・編集の入力欄。Esc で取り消し |
+| `src/RegisterForm.jsx` | ユーザーの新規登録フォーム（`POST /api/users`） |
 | `src/api.js` | サーバーとの通信を関数にまとめたもの（[N13](non-functional-requirements.md#51-非機能要件)）。優先度・ラベル色の定義も置く |
 | `src/style.css` | スタイル |
 | `vite.config.js` | ポート 5173 固定（`strictPort`）、`/api` の中継設定 |

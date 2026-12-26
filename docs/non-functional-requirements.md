@@ -30,6 +30,7 @@
 | フレームワーク | Spring Boot | 4.2.0 | API の提供（spring-boot-starter-webmvc） |
 | ORM | Spring Data JPA（Hibernate） | Hibernate 7.4.15 | DB へのアクセス。`ddl-auto=validate` |
 | マイグレーション | Flyway | 12.11.0 | 起動時にテーブル定義（`db/migration`）を適用 |
+| パスワードのハッシュ化 | spring-security-crypto | Spring Boot 管理 | BCrypt。認証の仕組みは使わない |
 | ビルド | Gradle（Wrapper） | 9.9.4 | `gradlew` で実行。事前の Gradle インストールは不要 |
 | DB | PostgreSQL（Docker イメージ `postgres:17`） | 17 | データの保存。`compose.yaml` で起動 |
 | DB ドライバ | PostgreSQL JDBC | 42.7.14 | Java から PostgreSQL へ接続 |
