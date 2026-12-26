@@ -66,7 +66,7 @@ export default function Column({ col, cards, total, filtering, isLast, labelName
         <div className="column-header">
           <h2>
             {col.name}{' '}
-            {filtering && <span className="count">（{cards.length}/{total}件）</span>}
+            <span className="count">（{filtering ? `${cards.length}/${total}` : total}件）</span>
           </h2>
           <button ref={renameButton} onClick={() => setRenaming(true)}>名前変更</button>
           <button aria-label={col.name + 'の列を削除'} disabled={isLast}

@@ -1,6 +1,7 @@
 package com.example.taskapp;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +42,20 @@ class CardSearchApiTests {
         Card c = new Card(col2, "Write TESTS", 0);
         c.setDone(true); c.setPriority(3);
         cards.save(c);
+    }
+
+    @Test void postAddsOneCardToTheList() throws Exception {
+        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"columnId\":" + col1 + ",\"title\":\"新しいタスク\"}"))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.title").value("新しいタスク"));
+        mvc.perform(get("/api/cards")).andExpect(jsonPath("$.length()").value(4));
+    }
+
+    @Test void postWithBlankTitleAddsNothing() throws Exception {
+        mvc.perform(post("/api/cards").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"columnId\":" + col1 + ",\"title\":\"  \"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/cards")).andExpect(jsonPath("$.length()").value(3));
     }
 
     @Test void noConditionReturnsAll() throws Exception {

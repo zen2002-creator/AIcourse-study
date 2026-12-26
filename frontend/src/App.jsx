@@ -3,6 +3,7 @@ import { api, searchUrl, SAVE_FAILED, PRIORITIES, LABEL_COLORS } from './api.js'
 import Column from './Column.jsx';
 import TextForm from './TextForm.jsx';
 import RegisterForm from './RegisterForm.jsx';
+import NewTaskForm from './NewTaskForm.jsx';
 
 const NO_FILTER = { q: '', priority: '', labelColor: '', done: '' };
 
@@ -14,6 +15,7 @@ export default function App() {
   const [filter, setFilter] = useState(NO_FILTER);
   const [matchIds, setMatchIds] = useState(null); // 検索条件に一致したカードの id。条件なしは null
   const [registering, setRegistering] = useState(false);
+  const [adding, setAdding] = useState(false);
   const filterRef = useRef(filter);
   const searchSeq = useRef(0);
   const dragRef = useRef(null);
@@ -80,7 +82,14 @@ export default function App() {
       {registering ? (
         <RegisterForm onClose={() => setRegistering(false)} />
       ) : (
-        <button type="button" className="register-open" onClick={() => setRegistering(true)}>新規登録</button>
+        <button type="button" className="register-open" onClick={() => setRegistering(true)}>ユーザー新規登録</button>
+      )}
+      <button type="button" className="register-open" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+        {adding ? 'タスクの登録を閉じる' : 'タスクの新規登録'}
+      </button>
+      {adding && (
+        <NewTaskForm columns={columns} labelNames={labelNames} version={version}
+          onSubmit={(card) => change('POST', '/api/cards', card)} />
       )}
       <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
         <input type="search" placeholder="タスク名・説明文を検索" aria-label="キーワード" value={filter.q}

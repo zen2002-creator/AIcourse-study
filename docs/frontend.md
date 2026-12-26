@@ -13,6 +13,7 @@
 | `src/Card.jsx` | カード1枚。完了チェック、優先度・ラベル・期限（期限切れ表示）、削除確認 |
 | `src/TextForm.jsx` | 追加・編集の入力欄。Esc で取り消し |
 | `src/RegisterForm.jsx` | ユーザーの新規登録フォーム（`POST /api/users`） |
+| `src/NewTaskForm.jsx` | タスクの新規登録フォーム（列を選んで `POST /api/cards`） |
 | `src/api.js` | サーバーとの通信を関数にまとめたもの（[N13](non-functional-requirements.md#51-非機能要件)）。優先度・ラベル色の定義も置く |
 | `src/style.css` | スタイル |
 | `vite.config.js` | ポート 5173 固定（`strictPort`）、`/api` の中継設定 |
@@ -22,6 +23,25 @@
 - 操作のたびにサーバーへ保存し、成功後に読み直して表示する。保存に失敗したら画面に知らせる（保存されていない操作を成功と見せない）
 - 検索は `GET /api/cards` を使う。検索中は一致しないカードを隠し、列ごとに件数を表示する。検索中はドラッグ移動を無効にする
 - 入力した文字は HTML として解釈せず、文字のまま表示する（React の標準動作）
+
+## タスクを登録するときの流れ
+```mermaid
+sequenceDiagram
+    participant F as フォーム（TextForm / NewTaskForm）
+    participant A as App.change
+    participant C as CardController
+    participant S as CardService.add
+    participant D as DB（card テーブル）
+    F->>F: 空欄を確認し、入力値をまとめる
+    F->>A: 登録する内容
+    A->>C: POST /api/cards（本文は JSON）
+    C->>S: NewCard の各項目
+    S->>S: 検証（タスク名、列、ラベルなど）
+    S->>D: INSERT（CardRepository.save）
+    C-->>A: 201 Created
+    A->>C: GET /api/board（読み直し）
+    A-->>F: 一覧と件数を表示し直す
+```
 
 ## コマンド
 `frontend/` で実行する。

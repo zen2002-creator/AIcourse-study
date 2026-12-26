@@ -7,12 +7,11 @@ import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** ボードとカード・列の操作 API。受け付けて Service に渡すだけ。 */
+/** ボードの取得と、カード・列の変更 API（カードの登録は CardController）。受け付けて Service に渡すだけ。 */
 @RestController
 @RequestMapping("/api")
 public class BoardController {
     record SortKey(String sortKey) {}
-    record NewCard(Long columnId, String title, LocalDate dueDate, String label, String labelColor, String description, Integer priority) {}
     record MoveCard(Long columnId, int position) {}
     record CardEdit(String title, LocalDate dueDate, String label, String labelColor, String description, Integer priority) {}
     record DoneFlag(boolean done) {}
@@ -32,13 +31,6 @@ public class BoardController {
     /** 名前を登録した色の一覧（色→名前）。 */
     @GetMapping("/labels")
     public Map<String, String> labels() { return cards.labels(); }
-
-    @PostMapping("/cards")
-    @ResponseStatus(HttpStatus.CREATED)
-    public CardResponse add(@RequestBody NewCard req) {
-        return cards.add(req.columnId(), req.title(), req.dueDate(), req.label(), req.labelColor(),
-            req.description(), req.priority());
-    }
 
     @PutMapping("/cards/{id}")
     public void editCard(@PathVariable Long id, @RequestBody CardEdit req) {
