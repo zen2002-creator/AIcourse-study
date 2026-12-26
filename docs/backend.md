@@ -9,8 +9,8 @@ Spring Boot（Java 25）で作った API サーバー。画面（React）から�
 
 | 層 | クラス | 役割 |
 | --- | --- | --- |
-| Controller | `BoardController` | ボード・カード・列の操作 API（`/api`） |
-| | `CardController` | カードの検索・取得 API（`/api/cards`） |
+| Controller | `BoardController` | ボードの取得、カードの編集・移動・完了・削除、列の操作 API（`/api`） |
+| | `CardController` | カードの検索・取得・登録 API（`/api/cards`） |
 | | `UserController` | ユーザー登録 API（`/api/users`） |
 | Service | `BoardService` | 列の追加・名前変更・削除・並べ替え、ボード全体の取得 |
 | | `CardService` | カードの追加・編集・移動・完了・削除・検索、ラベル一覧 |

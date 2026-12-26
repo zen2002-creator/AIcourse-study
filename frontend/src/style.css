@@ -66,3 +66,9 @@ h1 { margin: 0 0 12px; font-size: 22px; }
 .register p { margin: 0; font-size: 12px; }
 .register-ok { color: #14532d; }
 .register-error { color: #9b1c1c; }
+
+/* タスクの新規登録 */
+.register-open { margin-right: 8px; }
+.new-task { max-width: 360px; margin-bottom: 12px; padding: 12px; background: #fff; border-radius: 6px; }
+.new-task label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 12px; }
+.new-task select { padding: 6px; }
