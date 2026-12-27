@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import TextForm from './TextForm.jsx';
+import CardForm from './CardForm.jsx';
 import { PRIORITIES } from './api.js';
 
 // 今日の日付（パソコンの時刻）を YYYY-MM-DD にする
@@ -30,18 +30,18 @@ export default function Card({ card, labelNames, dragRef, dragEnabled, change, o
     setTimeout(() => editButton.current?.focus());
   }
 
+  async function save(values) {
+    if (!(await change('PUT', `/api/cards/${card.id}`, values))) closeEdit(); // 失敗したら入力を残す
+  }
+
   return (
     <div className={'card' + (card.done ? ' done' : '') + (lineSide ? ' drop-' + lineSide : '')} data-id={card.id}
       draggable={dragEnabled && !editing} // 編集中は入力欄の文字をマウスで選択できるようにする
       onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(card.id)); dragRef.current = card; }}
       onDragEnd={() => { dragRef.current = null; onDragEnd(); }}>
       {editing ? (
-        <TextForm className="add edit-card" placeholder="タスク名" label={card.title + 'の新しいタスク名'}
-          button="保存" maxLength={200} value={card.title} description={card.description ?? ''}
-          dueDate={card.dueDate ?? ''} tag={card} priority={card.priority} labelNames={labelNames}
-          onEscape={closeEdit}
-          onSubmit={(title, f) => change('PUT', `/api/cards/${card.id}`,
-            { title, dueDate: f.dueDate, ...f.tag, description: f.description, priority: f.priority })} />
+        <CardForm className="add edit-card" label={card.title + 'の新しいタスク名'} button="保存" card={card}
+          labelNames={labelNames} onEscape={closeEdit} onSubmit={save} />
       ) : (
         <>
           <span className={'priority ' + p.className}>優先度：{p.text}</span>
@@ -50,11 +50,12 @@ export default function Card({ card, labelNames, dragRef, dragEnabled, change, o
               <span className={'label ' + (card.labelColor ?? 'gray')}>{card.label}</span>
             </div>
           )}
-          <input type="checkbox" defaultChecked={card.done} aria-label="完了"
+          <input type="checkbox" checked={card.done} aria-label={card.title + 'を完了'}
             onChange={(e) => change('PUT', `/api/cards/${card.id}/done`, { done: e.target.checked })} />
           <span className="title">{card.title}</span>
-          <button ref={editButton} aria-label={card.title + 'を編集'} onClick={() => setEditing(true)}>編集</button>
-          <button onClick={() => change('DELETE', `/api/cards/${card.id}`)}>削除</button>
+          <button type="button" ref={editButton} aria-label={card.title + 'を編集'} onClick={() => setEditing(true)}>編集</button>
+          <button type="button" aria-label={card.title + 'を削除'}
+            onClick={() => change('DELETE', `/api/cards/${card.id}`)}>削除</button>
           {card.description && <span className="description" title={card.description}>{card.description}</span>}
           {card.dueDate && <Due card={card} />}
         </>

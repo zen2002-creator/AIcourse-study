@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { api } from './api.js';
+import useAutoFocus from './useAutoFocus.js';
 
 const EMPTY = { username: '', password: '', confirm: '' };
-const ERRORS = {
-  400: '入力内容を確認してください。',
-  409: 'そのユーザー名は使われています。',
-};
 
 export default function RegisterForm({ onClose }) {
   const [values, setValues] = useState(EMPTY);
   const [result, setResult] = useState(null); // { ok, text }
   const [sending, setSending] = useState(false);
   const set = (key) => (e) => setValues((v) => ({ ...v, [key]: e.target.value }));
+
+  const usernameRef = useAutoFocus(true);
 
   async function submit(e) {
     e.preventDefault();
@@ -23,7 +22,7 @@ export default function RegisterForm({ onClose }) {
       setValues(EMPTY);
       setResult({ ok: true, text: '登録しました。' });
     } catch (error) {
-      setResult({ ok: false, text: ERRORS[error.status] ?? 'サーバーとの通信に失敗しました。登録されていません。' });
+      setResult({ ok: false, text: error.detail ?? 'サーバーとの通信に失敗しました。登録されていません。' });
     }
     setSending(false);
   }
@@ -31,8 +30,8 @@ export default function RegisterForm({ onClose }) {
   return (
     <form className="register" aria-label="新規登録" onSubmit={submit}>
       <label>ユーザー名（3〜30文字の半角英数字と_）
-        <input value={values.username} onChange={set('username')} required minLength={3} maxLength={30}
-          pattern="\s*[A-Za-z0-9_]+\s*" autoComplete="username" autoFocus />
+        <input ref={usernameRef} value={values.username} onChange={set('username')} required minLength={3} maxLength={30}
+          pattern="\s*[A-Za-z0-9_]+\s*" autoComplete="username" />
       </label>
       <label>パスワード（8〜72文字の半角英数字と記号）
         <input type="password" value={values.password} onChange={set('password')} required minLength={8}
