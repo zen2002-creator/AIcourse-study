@@ -16,7 +16,7 @@ export default function App() {
   const [filter, setFilter] = useState(NO_FILTER);
   const [matchIds, setMatchIds] = useState(null); // 検索条件に一致したカードの id。条件なしは null
   const [registering, setRegistering] = useState(false);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(null); // 追加ダイアログ。閉じているときは null、開いているときは { columnId }
   const filterRef = useRef(filter);
   const searchSeq = useRef(0);
   const dragRef = useRef(null);
@@ -69,11 +69,20 @@ export default function App() {
     if (pending.current === 0) setSaveFailed(false);
     pending.current += 1;
     queue.current = queue.current.then(async () => {
-      try { await api(method, url, body); } catch { setSaveFailed(true); }
+      let ok = true;
+      try { await api(method, url, body); } catch { ok = false; setSaveFailed(true); }
       await load();
       pending.current -= 1;
+      return ok;
     });
     return queue.current;
+  }
+
+  // ダイアログを閉じたら、押した「＋」に戻る（保存後は列が作り直されるので、id で探す）
+  function closeAdd() {
+    const id = `add-task-${adding.columnId ?? 'top'}`;
+    setAdding(null);
+    setTimeout(() => document.getElementById(id)?.focus());
   }
 
   const filtering = matchIds !== null;
@@ -89,11 +98,11 @@ export default function App() {
       ) : (
         <button type="button" className="register-open" onClick={() => setRegistering(true)}>ユーザー新規登録</button>
       )}
-      <button type="button" className="register-open" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
-        {adding ? 'タスクの登録を閉じる' : 'タスクの新規登録'}
-      </button>
+      <button type="button" id="add-task-top" className="register-open" aria-label="タスクの新規登録"
+        title="タスクの新規登録" aria-haspopup="dialog" disabled={columns.length === 0}
+        onClick={() => setAdding({ columnId: null })}>＋</button>
       {adding && (
-        <NewTaskForm columns={columns} labelNames={labelNames} version={version}
+        <NewTaskForm columns={columns} columnId={adding.columnId} labelNames={labelNames} onClose={closeAdd}
           onSubmit={(card) => change('POST', '/api/cards', card)} />
       )}
       <form className="search" role="search" onSubmit={(e) => e.preventDefault()}>
@@ -125,7 +134,8 @@ export default function App() {
         {columns.map((col) => (
           <Column key={`${version}-${col.id}`} col={col} total={col.cards.length} filtering={filtering}
             cards={filtering ? col.cards.filter((k) => matchIds.has(k.id)) : col.cards}
-            isLast={columns.length === 1} labelNames={labelNames} dragRef={dragRef} change={change} />
+            isLast={columns.length === 1} labelNames={labelNames} dragRef={dragRef} change={change}
+            onAdd={() => setAdding({ columnId: col.id })} />
         ))}
         <TextForm key={`add-${version}`} className="add add-column" placeholder="列名" label="追加する列の名前"
           button="列を追加" maxLength={50} labelNames={labelNames}

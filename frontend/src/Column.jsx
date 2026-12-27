@@ -12,7 +12,7 @@ function dropPosition(list, id, y) {
   return { cards, position: index < 0 ? cards.length : index };
 }
 
-export default function Column({ col, cards, total, filtering, isLast, labelNames, dragRef, change }) {
+export default function Column({ col, cards, total, filtering, isLast, labelNames, dragRef, change, onAdd }) {
   const [renaming, setRenaming] = useState(false);
   const [over, setOver] = useState(false);
   const [line, setLine] = useState(null); // { id, side: 'before' | 'after' }
@@ -89,10 +89,8 @@ export default function Column({ col, cards, total, filtering, isLast, labelName
         ))}
         {filtering && cards.length === 0 && <p className="empty">一致するカードはありません</p>}
       </div>
-      <TextForm className="add" placeholder="タスク名" label={col.name + 'に追加するタスク名'} button="追加"
-        maxLength={200} description="" dueDate="" tag={{}} priority={2} labelNames={labelNames}
-        onSubmit={(title, f) => change('POST', '/api/cards',
-          { columnId: col.id, title, dueDate: f.dueDate, ...f.tag, description: f.description, priority: f.priority })} />
+      <button type="button" id={`add-task-${col.id}`} className="add-task" aria-label={col.name + 'にタスクを追加'}
+        title={col.name + 'にタスクを追加'} aria-haspopup="dialog" onClick={onAdd}>＋</button>
     </section>
   );
 }
