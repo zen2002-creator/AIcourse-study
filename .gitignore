@@ -1,13 +1,11 @@
 HELP.md
+# 移行前の Maven の出力が手元に残っている場合のため
 target/
 .gradle/
 !gradle/wrapper/gradle-wrapper.jar
 
 ### Local settings ###
 .env
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
 
 ### STS ###
 .apt_generated
@@ -43,3 +41,6 @@ data/
 ### Frontend ###
 frontend/node_modules/
 frontend/dist/
+
+### OS ###
+desktop.ini
