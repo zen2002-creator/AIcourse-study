@@ -11,6 +11,7 @@ export default function App() {
   const [columns, setColumns] = useState([]);
   const [labelNames, setLabelNames] = useState({});
   const [message, setMessage] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false); // 読み直しや検索に成功しても消さない
   const [version, setVersion] = useState(0); // 読み直すたびに増やし、入力欄を初期化する
   const [filter, setFilter] = useState(NO_FILTER);
   const [matchIds, setMatchIds] = useState(null); // 検索条件に一致したカードの id。条件なしは null
@@ -19,6 +20,8 @@ export default function App() {
   const filterRef = useRef(filter);
   const searchSeq = useRef(0);
   const dragRef = useRef(null);
+  const queue = useRef(Promise.resolve()); // 読み込みと保存を、1つずつ順番に実行する
+  const pending = useRef(0); // 終わっていない保存の数
 
   // 検索条件に一致するカードを調べる（条件が変わっただけのときは、入力欄を初期化しない）
   const search = useCallback(async (f) => {
@@ -40,20 +43,19 @@ export default function App() {
       const url = searchUrl(filterRef.current);
       const seq = ++searchSeq.current;
       const found = url ? await api('GET', url) : null;
-      if (seq !== searchSeq.current) return;
       setColumns(cols);
       setLabelNames(names);
-      setMatchIds(found && new Set(found.map((c) => c.id)));
       setVersion((v) => v + 1);
+      if (seq !== searchSeq.current) return; // 新しい検索が始まっていたら、一致の結果はそちらに任せる
+      setMatchIds(found && new Set(found.map((c) => c.id)));
       setMessage('');
     } catch {
       setMessage(SAVE_FAILED);
     }
   }, []);
 
-  // マウント時の初期読み込み。load 内の setState は意図した動作
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { load(); }, [load]);
+  // マウント時の初期読み込み
+  useEffect(() => { queue.current = queue.current.then(load); }, [load]);
 
   // 検索条件が変わったら調べ直す（キーワードは入力が止まってから）
   useEffect(() => {
@@ -62,13 +64,16 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [filter, search]);
 
-  // 変更したら、サーバーに保存してから読み直す
-  async function change(method, url, body) {
-    let failed = false;
-    try { await api(method, url, body); } catch { failed = true; }
-    await load();
-    // 読み直しに成功するとメッセージが消えるので、保存の失敗はもう一度表示する
-    if (failed) setMessage(SAVE_FAILED);
+  // 変更したら、サーバーに保存してから読み直す。前の操作が終わるのを待つので、古い内容で上書きされない
+  function change(method, url, body) {
+    if (pending.current === 0) setSaveFailed(false);
+    pending.current += 1;
+    queue.current = queue.current.then(async () => {
+      try { await api(method, url, body); } catch { setSaveFailed(true); }
+      await load();
+      pending.current -= 1;
+    });
+    return queue.current;
   }
 
   const filtering = matchIds !== null;
@@ -78,7 +83,7 @@ export default function App() {
   return (
     <>
       <h1>タスク管理アプリ</h1>
-      {message && <p id="message" role="alert">{message}</p>}
+      {(saveFailed || message) && <p id="message" role="alert">{SAVE_FAILED}</p>}
       {registering ? (
         <RegisterForm onClose={() => setRegistering(false)} />
       ) : (
