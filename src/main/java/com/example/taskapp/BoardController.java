@@ -1,21 +1,23 @@
 package com.example.taskapp;
 
 import com.example.taskapp.BoardService.ColumnView;
-import java.time.LocalDate;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-/** ボードの取得と、カード・列の変更 API（カードの登録は CardController）。受け付けて Service に渡すだけ。 */
+/** ボードとラベル一覧の取得、列の変更 API。受け付けて Service に渡すだけ。 */
 @RestController
 @RequestMapping("/api")
 public class BoardController {
-    record SortKey(String sortKey) {}
-    record MoveCard(Long columnId, int position) {}
-    record CardEdit(String title, LocalDate dueDate, String label, String labelColor, String description, Integer priority) {}
-    record DoneFlag(boolean done) {}
-    record ColumnName(String name) {}
+    record SortRequest(String sortKey) {}
+    record ColumnName(@Size(min = 1, max = 50, message = "列名は1〜50文字で入力してください") String name) {
+        ColumnName {
+            name = Texts.required(name);
+        }
+    }
 
     private final BoardService board;
     private final CardService cards;
@@ -32,32 +34,19 @@ public class BoardController {
     @GetMapping("/labels")
     public Map<String, String> labels() { return cards.labels(); }
 
-    @PutMapping("/cards/{id}")
-    public void editCard(@PathVariable Long id, @RequestBody CardEdit req) {
-        cards.edit(id, req.title(), req.dueDate(), req.label(), req.labelColor(), req.description(), req.priority());
-    }
-
-    @PutMapping("/cards/{id}/move")
-    public void move(@PathVariable Long id, @RequestBody MoveCard req) {
-        cards.move(id, req.columnId(), req.position());
-    }
-
-    @PutMapping("/cards/{id}/done")
-    public void done(@PathVariable Long id, @RequestBody DoneFlag req) { cards.setDone(id, req.done()); }
-
-    @DeleteMapping("/cards/{id}")
-    public void delete(@PathVariable Long id) { cards.delete(id); }
-
     @PostMapping("/columns")
     @ResponseStatus(HttpStatus.CREATED)
-    public ColumnView addColumn(@RequestBody ColumnName req) { return board.addColumn(req.name()); }
+    public ColumnView addColumn(@Valid @RequestBody ColumnName req) { return board.addColumn(req.name()); }
 
     @PutMapping("/columns/{id}/sort")
-    public void sortColumn(@PathVariable Long id, @RequestBody SortKey req) { board.sortColumn(id, req.sortKey()); }
+    public void sortColumn(@PathVariable Long id, @RequestBody SortRequest req) { board.sortColumn(id, req.sortKey()); }
 
     @PutMapping("/columns/{id}")
-    public void renameColumn(@PathVariable Long id, @RequestBody ColumnName req) { board.renameColumn(id, req.name()); }
+    public void renameColumn(@PathVariable Long id, @Valid @RequestBody ColumnName req) {
+        board.renameColumn(id, req.name());
+    }
 
     @DeleteMapping("/columns/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteColumn(@PathVariable Long id) { board.deleteColumn(id); }
 }
