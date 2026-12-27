@@ -18,6 +18,8 @@
 ├── src/main/java/        バックエンド（Spring Boot）
 ├── src/main/resources/   設定（application.properties）、DB定義（db/migration）
 ├── src/test/             バックエンドのテスト
+├── config/               静的解析の設定
+├── .github/workflows/    CI（テスト、静的解析、lint、ビルド）
 ├── frontend/             フロントエンド（React + Vite）
 ├── docs/                 設計・要件のドキュメント
 ├── prototype/            画面プロトタイプ（認識合わせ用）
@@ -42,8 +44,10 @@
 | 場所 | コマンド | 内容 |
 | --- | --- | --- |
 | ルート | `.\gradlew.bat test` | バックエンドのテスト（Docker が必要） |
+| ルート | `.\gradlew.bat check` | テストと静的解析（SpotBugs） |
 | ルート | `.\gradlew.bat bootJar` | 実行用 jar の作成 |
 | `frontend/` | `npm run lint` | ESLint で静的解析 |
+| `frontend/` | `npm test` | フロントのテスト |
 | `frontend/` | `npm run build` | フロントの本番ビルド |
 
 ## ドキュメント
@@ -61,7 +65,7 @@
 | 章 | 内容 | ファイル |
 | --- | --- | --- |
 | 1〜2 | 概要と目的、対象ユーザー | このページ（下記） |
-| 3 | 機能要件（F1〜F6）、ユースケース | [docs/functional-requirements.md](docs/functional-requirements.md) |
+| 3 | 機能要件（F1〜F6、E1〜E10、U1）、ユースケース | [docs/functional-requirements.md](docs/functional-requirements.md) |
 | 4.0〜4.2 | 画面構成、画面一覧、画面設計、画面遷移 | [docs/screens.md](docs/screens.md) |
 | 4.3〜4.4 | データの流れ、ER図 | [docs/data-design.md](docs/data-design.md) |
 | 5 | 非機能要件、技術構成 | [docs/non-functional-requirements.md](docs/non-functional-requirements.md) |
@@ -74,7 +78,7 @@
 ## 1. 概要と目的
 やるべきことをカードにして、進み具合を一目で確認できるTrello風のWebアプリを作る。
 
-スクールの課題として、要件定義から実装までを経験し、HTML・CSS・JavaScriptとGitの使い方を身につける。
+スクールの課題として、要件定義から実装までを経験し、Web 開発と Git / GitHub の使い方を身につける。
 
 ## 2. 対象ユーザーと利用シーン
 対象は、自分のタスクを1人で管理したい人（学習中の受講生など）。PCのブラウザで次のように使う。

@@ -30,14 +30,18 @@
 | フレームワーク | Spring Boot | 4.2.0 | API の提供（spring-boot-starter-webmvc） |
 | ORM | Spring Data JPA（Hibernate） | Hibernate 7.4.15 | DB へのアクセス。`ddl-auto=validate` |
 | マイグレーション | Flyway | 12.11.0 | 起動時にテーブル定義（`db/migration`）を適用 |
+| 入力の検証 | Bean Validation | Spring Boot 管理 | 受け取る値の検証 |
 | パスワードのハッシュ化 | spring-security-crypto | Spring Boot 管理 | BCrypt。認証の仕組みは使わない |
 | ビルド | Gradle（Wrapper） | 9.9.4 | `gradlew` で実行。事前の Gradle インストールは不要 |
 | DB | PostgreSQL（Docker イメージ `postgres:17`） | 17 | データの保存。`compose.yaml` で起動 |
 | DB ドライバ | PostgreSQL JDBC | 42.7.14 | Java から PostgreSQL へ接続 |
-| テスト | JUnit 5 + Testcontainers | Spring Boot 管理 | 本物の PostgreSQL でAPIをテスト（Docker が必要） |
+| テスト | JUnit 6 + Testcontainers | Spring Boot 管理 | 本物の PostgreSQL でAPIをテスト（Docker が必要） |
+| 静的解析（Java） | SpotBugs（Gradle プラグイン） | 4.10.5（6.5.15） | `gradlew check` |
 | 画面 | React | 19.3.1 | 画面の実装（JavaScript） |
 | ビルドツール | Vite（@vitejs/plugin-react） | 8.4.6（6.4.0） | 開発サーバー（5173番）とビルド |
-| 静的解析 | ESLint | 9.39.5 | `npm run lint` |
+| 静的解析（フロント） | ESLint（jsx-a11y 6.10） | 9.39.5 | `npm run lint` |
+| テスト（フロント） | Vitest + Testing Library | 5.1 / 16.3 | `npm test` |
+| CI | GitHub Actions | - | プルリクエストと `main` への反映でチェックする |
 | 実行環境（フロント） | Node.js / npm | 26.15.1 / 11.21.3 | `frontend/` の実行。確認した版 |
 | コンテナ | Docker Desktop | - | DB の起動に使う |
 | 管理 | Git と GitHub | - | 公開リポジトリのため、個人情報は含めない |
