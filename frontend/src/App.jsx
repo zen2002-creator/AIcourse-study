@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, searchUrl, SAVE_FAILED, PRIORITIES, LABEL_COLORS } from './api.js';
+import { api, searchUrl, saveErrorText, LOAD_FAILED, PRIORITIES, LABEL_COLORS } from './api.js';
 import Column from './Column.jsx';
 import TextForm from './TextForm.jsx';
 import RegisterForm from './RegisterForm.jsx';
@@ -10,9 +10,7 @@ const NO_FILTER = { q: '', priority: '', labelColor: '', done: '' };
 export default function App() {
   const [columns, setColumns] = useState([]);
   const [labelNames, setLabelNames] = useState({});
-  const [message, setMessage] = useState('');
-  const [saveFailed, setSaveFailed] = useState(false); // 読み直しや検索に成功しても消さない
-  const [version, setVersion] = useState(0); // 読み直すたびに増やし、入力欄を初期化する
+  const [error, setError] = useState(null); // { text, fromSave }。保存の失敗は、読み直しに成功しても消さない
   const [filter, setFilter] = useState(NO_FILTER);
   const [matchIds, setMatchIds] = useState(null); // 検索条件に一致したカードの id。条件なしは null
   const [registering, setRegistering] = useState(false);
@@ -23,7 +21,10 @@ export default function App() {
   const queue = useRef(Promise.resolve()); // 読み込みと保存を、1つずつ順番に実行する
   const pending = useRef(0); // 終わっていない保存の数
 
-  // 検索条件に一致するカードを調べる（条件が変わっただけのときは、入力欄を初期化しない）
+  const loadSucceeded = useCallback(() => setError((e) => (e?.fromSave ? e : null)), []);
+  const loadFailed = useCallback(() => setError((e) => (e?.fromSave ? e : { text: LOAD_FAILED })), []);
+
+  // 検索条件に一致するカードを調べる
   const search = useCallback(async (f) => {
     const seq = ++searchSeq.current;
     const url = searchUrl(f);
@@ -31,11 +32,11 @@ export default function App() {
       const cards = url ? await api('GET', url) : null;
       if (seq !== searchSeq.current) return; // 新しい検索が始まっていたら捨てる
       setMatchIds(cards && new Set(cards.map((c) => c.id)));
-      setMessage('');
+      loadSucceeded();
     } catch {
-      if (seq === searchSeq.current) setMessage(SAVE_FAILED);
+      if (seq === searchSeq.current) loadFailed();
     }
-  }, []);
+  }, [loadSucceeded, loadFailed]);
 
   const load = useCallback(async () => {
     try {
@@ -45,14 +46,13 @@ export default function App() {
       const found = url ? await api('GET', url) : null;
       setColumns(cols);
       setLabelNames(names);
-      setVersion((v) => v + 1);
       if (seq !== searchSeq.current) return; // 新しい検索が始まっていたら、一致の結果はそちらに任せる
       setMatchIds(found && new Set(found.map((c) => c.id)));
-      setMessage('');
+      loadSucceeded();
     } catch {
-      setMessage(SAVE_FAILED);
+      loadFailed();
     }
-  }, []);
+  }, [loadSucceeded, loadFailed]);
 
   // マウント時の初期読み込み
   useEffect(() => { queue.current = queue.current.then(load); }, [load]);
@@ -64,21 +64,27 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [filter, search]);
 
-  // 変更したら、サーバーに保存してから読み直す。前の操作が終わるのを待つので、古い内容で上書きされない
+  // 変更したら、サーバーに保存してから読み直す。前の操作が終わるのを待つので、古い内容で上書きされない。
+  // 保存に失敗したら理由を返し、成功したら null を返す
   function change(method, url, body) {
-    if (pending.current === 0) setSaveFailed(false);
+    if (pending.current === 0) setError(null);
     pending.current += 1;
     queue.current = queue.current.then(async () => {
-      let ok = true;
-      try { await api(method, url, body); } catch { ok = false; setSaveFailed(true); }
+      let failure = null;
+      try {
+        await api(method, url, body);
+      } catch (e) {
+        failure = saveErrorText(e);
+        setError({ text: failure, fromSave: true });
+      }
       await load();
       pending.current -= 1;
-      return ok;
+      return failure;
     });
     return queue.current;
   }
 
-  // ダイアログを閉じたら、押した「＋」に戻る（保存後は列が作り直されるので、id で探す）
+  // ダイアログを閉じたら、押した「＋」に戻る（列が削除されていることがあるので、id で探す）
   function closeAdd() {
     const id = `add-task-${adding.columnId ?? 'top'}`;
     setAdding(null);
@@ -92,7 +98,7 @@ export default function App() {
   return (
     <>
       <h1>タスク管理アプリ</h1>
-      {(saveFailed || message) && <p id="message" role="alert">{SAVE_FAILED}</p>}
+      {error && <p id="message" role="alert">{error.text}</p>}
       {registering ? (
         <RegisterForm onClose={() => setRegistering(false)} />
       ) : (
@@ -132,13 +138,13 @@ export default function App() {
       </form>
       <main id="board">
         {columns.map((col) => (
-          <Column key={`${version}-${col.id}`} col={col} total={col.cards.length} filtering={filtering}
+          <Column key={col.id} col={col} total={col.cards.length} filtering={filtering}
             cards={filtering ? col.cards.filter((k) => matchIds.has(k.id)) : col.cards}
             isLast={columns.length === 1} labelNames={labelNames} dragRef={dragRef} change={change}
             onAdd={() => setAdding({ columnId: col.id })} />
         ))}
-        <TextForm key={`add-${version}`} className="add add-column" placeholder="列名" label="追加する列の名前"
-          button="列を追加" maxLength={50} labelNames={labelNames}
+        <TextForm className="add add-column" placeholder="列名" label="追加する列の名前"
+          button="列を追加" maxLength={50} clearOnSuccess
           onSubmit={(name) => change('POST', '/api/columns', { name })} />
       </main>
     </>

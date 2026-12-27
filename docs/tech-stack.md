@@ -56,5 +56,9 @@
 | DBの起動 | Docker（`postgres:17`、`compose.yaml`） | - |
 | DBマイグレーション | Flyway | 12.11.0 |
 | DBアクセス | Spring Data JPA（Hibernate） | 7.4.15 |
-| テスト | JUnit 5 + Testcontainers | Spring Boot 管理 |
+| テスト | JUnit 6 + Testcontainers | Spring Boot 管理 |
+| 入力の検証 | Bean Validation | Spring Boot 管理 |
+| Java の静的解析 | SpotBugs | 4.10.5 |
+| フロントのテスト | Vitest + Testing Library | 5.1.x |
+| CI | GitHub Actions | - |
 | フロントの静的解析 | ESLint | 9.39.x |
